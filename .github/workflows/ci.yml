@@ -26,7 +26,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # --ignore-scripts: no ejecuta los scripts de instalación (postinstall) de
+      # las dependencias. Si una dependencia fuera comprometida, ese es el
+      # camino típico para ejecutar código en la CI. Ninguna los necesita.
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -41,9 +44,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # Script de package.json en vez de "npx": usa el Playwright exacto del
+      # package-lock.json, nunca descarga un paquete sin versión fija.
       - name: Instalar Chromium para Playwright
-        run: npx playwright install --with-deps chromium
+        run: npm run e2e:install-browsers
       - name: Ejecutar tests E2E
         run: npm run test:e2e
       # Si algo falla, sube el informe con capturas y trazas para investigarlo.
