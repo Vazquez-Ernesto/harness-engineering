@@ -14,6 +14,15 @@ import type { ApprovalAnswer, ApprovalRequest } from "../permissions/permissions
 import { JsonlTranscript, type Transcript } from "../observability/transcript.js";
 import { teeTranscript, type ConsoleLog } from "../observability/console-log.js";
 import { estimateCostUsd } from "../observability/usage.js";
+import {
+  ConversationStore,
+  deriveTitle,
+  isValidConversationId,
+  newConversationId,
+  type ConversationSummary,
+} from "../persistence/conversation-store.js";
+import { replayItems, type ReplayItem } from "../persistence/replay.js";
+import { createDefaultRegistry } from "../tools/registry.js";
 import type * as Protocol from "./protocol.js";
 import type { ClientMessage, ProviderOption, ServerMessage } from "./protocol.js";
 import type { ProviderId } from "../model/providers.js";
@@ -28,7 +37,9 @@ const _protocolInSync: [
   Same<Protocol.ToolRisk, ToolRisk>,
   Same<Protocol.TurnOutcome, TurnOutcome>,
   Same<Protocol.ApprovalAnswer, ApprovalAnswer>,
-] = [true, true, true, true];
+  Same<Protocol.ConversationSummary, ConversationSummary>,
+  Same<Protocol.ReplayItem, ReplayItem>,
+] = [true, true, true, true, true, true];
 void _protocolInSync;
 
 export interface SessionOptions {
@@ -54,9 +65,15 @@ export class Session {
   private running: AbortController | null = null;
   /** Aprobaciones esperando respuesta del usuario, por id de tool_use. */
   private readonly pendingApprovals = new Map<string, (answer: ApprovalAnswer) => void>();
+  /** Dónde se guardan las conversaciones (en el workspace). */
+  private readonly store: ConversationStore;
+  /** Conversación activa: se guarda al final de cada turno. */
+  private conversationId = newConversationId();
+  private conversationCreatedAt = new Date().toISOString();
 
   constructor(private readonly options: SessionOptions) {
     this.config = options.config;
+    this.store = new ConversationStore(options.workspaceRoot);
     const targets: Transcript[] = [];
     if (options.persistTranscript !== false) {
       const jsonl = new JsonlTranscript(options.workspaceRoot);
@@ -69,6 +86,8 @@ export class Session {
     this.transcript = teeTranscript(...targets);
     this.transcript.record({ type: "session_start", ui: "web", provider: this.config.provider, model: this.config.model });
     this.sendSessionInfo();
+    this.sendConversationList();
+    this.options.send({ type: "conversation", id: this.conversationId, items: [] });
     try {
       this.agent = this.buildAgent();
     } catch (err) {
@@ -139,9 +158,12 @@ export class Session {
         return;
       case "reset":
         if (this.running) return this.error("Espera a que termine el turno (o cancélalo) antes de reiniciar.");
-        this.agent?.reset();
-        this.options.send({ type: "reset_done" });
+        this.startNewConversation();
         return;
+      case "open_conversation":
+        return this.openConversation(message.id);
+      case "delete_conversation":
+        return this.deleteConversation(message.id);
       case "configure":
         return this.configure(message.provider, message.model);
     }
@@ -170,8 +192,71 @@ export class Session {
       this.error((err as Error).message);
     } finally {
       this.running = null;
+      // Se guarda pase lo que pase (completado, cancelado o error): así nunca
+      // se pierde lo que ya se habló.
+      this.saveConversation(agent);
       this.options.send({ type: "busy", busy: false });
     }
+  }
+
+  // ── Persistencia de conversaciones ─────────────────────────────────────
+
+  private saveConversation(agent: Agent): void {
+    if (agent.messages.length === 0) return;
+    try {
+      this.store.save({
+        id: this.conversationId,
+        title: deriveTitle(agent.messages),
+        createdAt: this.conversationCreatedAt,
+        updatedAt: new Date().toISOString(),
+        provider: this.config.provider,
+        model: this.config.model,
+        messages: agent.messages,
+      });
+      this.sendConversationList();
+    } catch (err) {
+      this.error(`No pude guardar la conversación: ${(err as Error).message}`);
+    }
+  }
+
+  private sendConversationList(): void {
+    this.options.send({ type: "conversations", list: this.store.list() });
+  }
+
+  private startNewConversation(): void {
+    this.agent?.reset();
+    this.conversationId = newConversationId();
+    this.conversationCreatedAt = new Date().toISOString();
+    this.options.send({ type: "conversation", id: this.conversationId, items: [] });
+  }
+
+  private openConversation(id: string): void {
+    if (this.running) return this.error("Espera a que termine el turno (o cancélalo) antes de cambiar de conversación.");
+    if (!this.agent) return this.error("No hay ningún modelo configurado. Elige un proveedor con API key.");
+    // El id viene del navegador: se valida antes de usarlo como nombre de archivo.
+    if (!isValidConversationId(id)) return this.error("Id de conversación inválido.");
+    const conversation = this.store.load(id);
+    if (!conversation) return this.error("No encontré esa conversación (¿se borró?).");
+
+    this.agent.loadHistory(conversation.messages);
+    this.conversationId = conversation.id;
+    this.conversationCreatedAt = conversation.createdAt;
+    this.options.send({
+      type: "conversation",
+      id: conversation.id,
+      items: replayItems(conversation.messages, createDefaultRegistry()),
+    });
+  }
+
+  private deleteConversation(id: string): void {
+    if (!isValidConversationId(id)) return this.error("Id de conversación inválido.");
+    if (id === this.conversationId) {
+      if (this.running) return this.error("No puedes borrar la conversación mientras el agente trabaja en ella.");
+      this.startNewConversation();
+    }
+    this.store.delete(id);
+    this.transcript.record({ type: "conversation_deleted", id });
+    this.sendConversationList();
   }
 
   private configure(provider: string, model: string): void {
@@ -193,7 +278,9 @@ export class Session {
     }
     this.transcript.record({ type: "configure", provider: next.provider, model: next.model });
     this.sendSessionInfo();
-    this.options.send({ type: "reset_done" });
+    this.conversationId = newConversationId();
+    this.conversationCreatedAt = new Date().toISOString();
+    this.options.send({ type: "conversation", id: this.conversationId, items: [] });
   }
 
   /** Cancela el turno en curso y rechaza las aprobaciones pendientes. */

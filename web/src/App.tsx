@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAgent } from "./useAgent";
 import { Header } from "./components/Header";
 import { Composer } from "./components/Composer";
 import { ChatItemView } from "./components/ChatItemView";
+import { Sidebar } from "./components/Sidebar";
 
 const SUGGESTIONS = [
   "Explícame la estructura de este proyecto",
@@ -13,6 +14,8 @@ const SUGGESTIONS = [
 export function App() {
   const agent = useAgent();
   const bottomRef = useRef<HTMLDivElement>(null);
+  // En pantallas estrechas la barra lateral se abre y cierra; en escritorio está siempre visible.
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Autoscroll mientras llega la respuesta.
   useEffect(() => {
@@ -26,37 +29,66 @@ export function App() {
         connection={agent.connection}
         busy={agent.busy}
         onConfigure={agent.configure}
-        onReset={agent.reset}
+        onToggleSidebar={() => setSidebarOpen((open) => !open)}
       />
 
-      <main className="chat">
-        <div className="chat-inner">
-          {agent.items.length === 0 ? (
-            <div className="empty">
-              <h1>¿En qué trabajamos?</h1>
-              <p>El agente puede leer, buscar y editar archivos del workspace y ejecutar comandos. Te pedirá permiso antes de escribir o ejecutar.</p>
-              <div className="suggestions">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} className="suggestion" disabled={agent.busy || agent.connection !== "open"} onClick={() => agent.sendMessage(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
+      <div className="body">
+        <Sidebar
+          conversations={agent.conversations}
+          currentId={agent.conversationId}
+          busy={agent.busy}
+          open={sidebarOpen}
+          onNew={() => {
+            agent.reset();
+            setSidebarOpen(false);
+          }}
+          onOpen={(id) => {
+            agent.openConversation(id);
+            setSidebarOpen(false);
+          }}
+          onDelete={agent.deleteConversation}
+          onClose={() => setSidebarOpen(false)}
+        />
+
+        <div className="main-column">
+          <main className="chat">
+            <div className="chat-inner">
+              {agent.items.length === 0 ? (
+                <div className="empty">
+                  <h1>¿En qué trabajamos?</h1>
+                  <p>
+                    El agente puede leer, buscar y editar archivos del workspace y ejecutar comandos. Te pedirá permiso antes
+                    de escribir o ejecutar. Las conversaciones se guardan solas en el historial.
+                  </p>
+                  <div className="suggestions">
+                    {SUGGESTIONS.map((s) => (
+                      <button
+                        key={s}
+                        className="suggestion"
+                        disabled={agent.busy || agent.connection !== "open"}
+                        onClick={() => agent.sendMessage(s)}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                agent.items.map((item) => <ChatItemView key={item.key} item={item} onApprove={agent.approve} />)
+              )}
+              {agent.busy && agent.items.at(-1)?.kind === "user" && <div className="working">Trabajando…</div>}
+              <div ref={bottomRef} />
             </div>
-          ) : (
-            agent.items.map((item) => <ChatItemView key={item.key} item={item} onApprove={agent.approve} />)
-          )}
-          {agent.busy && agent.items.at(-1)?.kind === "user" && <div className="working">Trabajando…</div>}
-          <div ref={bottomRef} />
-        </div>
-      </main>
+          </main>
 
-      <Composer
-        busy={agent.busy}
-        disabled={agent.connection !== "open"}
-        onSend={agent.sendMessage}
-        onCancel={agent.cancel}
-      />
+          <Composer
+            busy={agent.busy}
+            disabled={agent.connection !== "open"}
+            onSend={agent.sendMessage}
+            onCancel={agent.cancel}
+          />
+        </div>
+      </div>
     </div>
   );
 }

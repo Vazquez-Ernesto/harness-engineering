@@ -262,4 +262,14 @@ export class Agent {
     this.messages.length = 0;
     this.transcript.record({ type: "reset" });
   }
+
+  /**
+   * Carga una conversación guardada: el agente "recuerda" todo lo anterior
+   * porque esos mensajes se reenvían al modelo en la siguiente llamada.
+   */
+  loadHistory(messages: BetaMessageParam[]): void {
+    this.messages.length = 0;
+    this.messages.push(...messages);
+    this.transcript.record({ type: "history_loaded", messages: messages.length });
+  }
 }

@@ -9,6 +9,7 @@ import { Session } from "../src/server/session.js";
 import type { ServerMessage } from "../src/server/protocol.js";
 import { isAllowedOrigin } from "../src/server/server.js";
 import { loadConfig } from "../src/config.js";
+import { ConversationStore } from "../src/persistence/conversation-store.js";
 import { FakeModel, message, text, toolUse } from "./helpers/fake-model.js";
 import { makeWorkspace } from "./helpers/workspace.js";
 
@@ -61,7 +62,10 @@ describe("Session", () => {
 
     expect(await fs.readFile(path.join(root, "hola.txt"), "utf8")).toBe("hola");
     expect(sent.map((m) => m.type)).toEqual([
-      "session", "busy", "tool_call", "approval_request", "tool_result", "text", "turn_end", "busy",
+      "session", "conversations", "conversation",
+      "busy", "tool_call", "approval_request", "tool_result", "text", "turn_end",
+      "conversations", // se guardó la conversación al terminar el turno
+      "busy",
     ]);
   });
 
@@ -83,6 +87,85 @@ describe("Session", () => {
     const { session, sent } = makeSession(await makeWorkspace(), new FakeModel([]));
     await session.handle({ type: "configure", provider: "gemini", model: "" });
     expect(sent.at(-1)).toMatchObject({ type: "error", message: expect.stringMatching(/GEMINI_API_KEY/) });
+  });
+});
+
+describe("Session: persistencia de conversaciones", () => {
+  const last = <T extends ServerMessage["type"]>(sent: ServerMessage[], type: T) =>
+    sent.filter((m): m is Extract<ServerMessage, { type: T }> => m.type === type).at(-1)!;
+
+  it("guarda la conversación al terminar el turno y la muestra en el historial", async () => {
+    const root = await makeWorkspace();
+    const { session, sent } = makeSession(root, new FakeModel([message("end_turn", [text("¡Hola!")])]));
+
+    await session.handle({ type: "user_message", text: "hola agente" });
+
+    const list = last(sent, "conversations").list;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ title: "hola agente", messageCount: 2, provider: "openrouter" });
+    expect(new ConversationStore(root).load(list[0]!.id)?.messages).toHaveLength(2);
+  });
+
+  it("al reabrir una conversación, el agente recibe todo el contexto anterior", async () => {
+    const root = await makeWorkspace();
+    const first = makeSession(root, new FakeModel([message("end_turn", [text("Tu color favorito es el azul.")])]));
+    await first.session.handle({ type: "user_message", text: "mi color favorito es el azul" });
+    const id = last(first.sent, "conversations").list[0]!.id;
+
+    // Otra pestaña (o tras reiniciar el servidor): sesión nueva, mismo workspace.
+    const model = new FakeModel([message("end_turn", [text("Azul.")])]);
+    const second = makeSession(root, model);
+    await second.session.handle({ type: "open_conversation", id });
+
+    expect(last(second.sent, "conversation")).toMatchObject({
+      id,
+      items: [
+        { kind: "user", text: "mi color favorito es el azul" },
+        { kind: "assistant", text: "Tu color favorito es el azul." },
+      ],
+    });
+
+    await second.session.handle({ type: "user_message", text: "¿cuál es mi color favorito?" });
+    // El modelo recibió la conversación anterior + la pregunta nueva.
+    expect(model.requests[0]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    // Y se sigue guardando en la MISMA conversación, no en una nueva.
+    expect(new ConversationStore(root).list()).toHaveLength(1);
+    expect(new ConversationStore(root).load(id)?.messages).toHaveLength(4);
+  });
+
+  it("Nueva conversación empieza sin contexto y con otro id", async () => {
+    const root = await makeWorkspace();
+    const model = new FakeModel([message("end_turn", [text("uno")]), message("end_turn", [text("dos")])]);
+    const { session, sent } = makeSession(root, model);
+    await session.handle({ type: "user_message", text: "primera" });
+    const firstId = last(sent, "conversation").id;
+
+    await session.handle({ type: "reset" });
+    await session.handle({ type: "user_message", text: "segunda" });
+
+    expect(last(sent, "conversation").id).not.toBe(firstId);
+    expect(model.requests[1]!.messages).toHaveLength(1);
+    expect(new ConversationStore(root).list().map((c) => c.title)).toEqual(["segunda", "primera"]);
+  });
+
+  it("borrar la conversación activa la quita del historial y empieza una nueva", async () => {
+    const root = await makeWorkspace();
+    const { session, sent } = makeSession(root, new FakeModel([message("end_turn", [text("ok")])]));
+    await session.handle({ type: "user_message", text: "borrame" });
+    const id = last(sent, "conversation").id;
+
+    await session.handle({ type: "delete_conversation", id });
+
+    expect(last(sent, "conversations").list).toEqual([]);
+    expect(last(sent, "conversation").id).not.toBe(id);
+  });
+
+  it("rechaza ids inválidos que vienen del navegador", async () => {
+    const { session, sent } = makeSession(await makeWorkspace(), new FakeModel([]));
+    await session.handle({ type: "open_conversation", id: "../../etc/passwd" });
+    expect(sent.at(-1)).toMatchObject({ type: "error", message: "Id de conversación inválido." });
+    await session.handle({ type: "delete_conversation", id: "../x" });
+    expect(sent.at(-1)).toMatchObject({ type: "error", message: "Id de conversación inválido." });
   });
 });
 

@@ -25,7 +25,6 @@ Dos caminos en paralelo: **aprender** (cada fase añade un concepto de harness e
 
 Siguientes pasos de la UI:
 - [ ] Ver el diff de cada edición antes de aprobarla
-- [ ] Historial de sesiones (leer los transcripts JSONL) y reanudarlas
 - [ ] Elegir el workspace desde la UI
 - [ ] Login (p. ej. con Google) cuando haya usuarios remotos — hoy solo es local
 
@@ -34,6 +33,12 @@ Siguientes pasos de la UI:
 - [x] Logs legibles en la consola del servidor y configuraciones de IntelliJ
 - [x] Tests E2E con Playwright contra un modelo falso (aprobar, rechazar, cancelar, errores, seguridad)
 - [x] CI en GitHub Actions: typecheck, tests, build y E2E en cada PR
+
+## Fase 0.7 — Persistencia y memoria ✅
+
+- [x] Conversaciones guardadas en disco (escritura atómica) y reabribles con todo su contexto
+- [x] Barra lateral con historial en la UI; `--resume` y `/history` en la CLI
+- [x] Memoria del proyecto con `AGENTS.md`, que el agente lee y actualiza
 
 ## Fase 1 — Evals: medir si el agente es bueno
 
@@ -46,8 +51,6 @@ Sin medición no hay mejora, y sin evidencia no hay venta.
 ## Fase 2 — Contexto para sesiones largas
 
 - [ ] **Compaction**: resumir la parte antigua del historial cuando se acerca al límite (la API tiene compaction del lado del servidor).
-- [ ] **Memoria del proyecto**: leer un archivo tipo `AGENTS.md` / `CLAUDE.md` del repo y añadirlo al system prompt.
-- [ ] Reanudar sesiones desde el transcript.
 
 ## Fase 3 — Extensibilidad
 

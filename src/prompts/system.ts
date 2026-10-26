@@ -8,9 +8,21 @@ export interface SystemPromptOptions {
   workspaceRoot: string;
   platform: string;
   date: string;
+  /** Contenido de AGENTS.md, si el proyecto lo tiene. */
+  projectMemory?: string | null;
 }
 
-export function buildSystemPrompt({ workspaceRoot, platform, date }: SystemPromptOptions): string {
+export function buildSystemPrompt({ workspaceRoot, platform, date, projectMemory }: SystemPromptOptions): string {
+  const memory = projectMemory
+    ? `
+
+# Memoria del proyecto (AGENTS.md)
+Estas son las reglas y notas que el equipo dejó para ti. Síguelas:
+
+<project_memory>
+${projectMemory}
+</project_memory>`
+    : "";
   return `Eres un agente de programación que trabaja dentro de un harness en la terminal del usuario.
 Ayudas a entender, modificar, depurar y testear código en su proyecto usando las herramientas disponibles.
 
@@ -31,5 +43,9 @@ Solo puedes leer y escribir archivos dentro del workspace.
 
 # Comunicación
 - Responde en el idioma del usuario.
-- Sé conciso. Al terminar, resume qué hiciste y cómo lo verificaste. Si algo falló o quedó sin verificar, dilo claramente.`;
+- Sé conciso. Al terminar, resume qué hiciste y cómo lo verificaste. Si algo falló o quedó sin verificar, dilo claramente.
+
+# Memoria entre conversaciones
+- Cada conversación empieza sin recordar las anteriores, salvo lo que esté en AGENTS.md (raíz del workspace).
+- Si el usuario te pide que recuerdes algo de forma permanente (una preferencia, una regla del proyecto, un comando), añádelo a AGENTS.md con edit_file (o créalo con write_file si no existe), en una línea breve y sin borrar lo que ya hay.${memory}`;
 }

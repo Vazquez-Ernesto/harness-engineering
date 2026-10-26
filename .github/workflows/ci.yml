@@ -15,10 +15,14 @@ concurrency:
 permissions:
   contents: read
 
+# El sistema del runner va fijado (no "ubuntu-latest"): "latest" cambia sin
+# avisar y Playwright solo soporta las versiones de Ubuntu que conoce.
+# Al subir de versión de Playwright, revisa si puedes subir también esto.
+
 jobs:
   checks:
     name: Typecheck, tests unitarios y build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +40,7 @@ jobs:
 
   e2e:
     name: Tests E2E (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

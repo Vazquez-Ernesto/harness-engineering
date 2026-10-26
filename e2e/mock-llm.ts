@@ -11,6 +11,7 @@
  *
  *   [crear-aprobado] (y las demás claves de FILES) -> lista archivos y pide crear ese archivo
  *   [error]          -> responde HTTP 400 (error del proveedor)
+ *   [contexto]       -> dice cuántos mensajes del usuario recibió (prueba que llega el historial)
  *   cualquier otro   -> responde "Mensaje recibido."
  *
  * Importante: NUNCA devuelve texto que venga de la petición, solo textos
@@ -55,6 +56,12 @@ function script(messages: ChatMessage[]): Chunk[] | { status: number; body: stri
 
   if (lastUser.includes("[error]")) {
     return { status: 400, body: JSON.stringify({ error: { message: "modelo simulado: petición inválida" } }) };
+  }
+
+  if (lastUser.includes("[contexto]")) {
+    // Solo un número calculado, nunca texto de la petición.
+    const userMessages = messages.filter((m) => m.role === "user").length;
+    return [text(`Veo ${userMessages} mensajes tuyos en esta conversación.`), stop()];
   }
 
   const tag = Object.keys(FILES).find((key) => lastUser.includes(`[${key}]`));

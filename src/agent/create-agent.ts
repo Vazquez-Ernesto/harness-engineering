@@ -9,6 +9,7 @@ import type { ModelClient } from "../model/client.js";
 import { createDefaultRegistry } from "../tools/registry.js";
 import { PermissionManager, type Approver, type PermissionMode } from "../permissions/permissions.js";
 import { buildSystemPrompt } from "../prompts/system.js";
+import { loadProjectMemory } from "../prompts/project-memory.js";
 import type { Transcript } from "../observability/transcript.js";
 
 export interface CreateAgentOptions {
@@ -34,6 +35,7 @@ export function createAgent(options: CreateAgentOptions): Agent {
       workspaceRoot,
       platform: process.platform,
       date: new Date().toISOString().slice(0, 10),
+      projectMemory: loadProjectMemory(workspaceRoot),
     }),
     workspaceRoot,
     maxSteps: config.maxSteps,

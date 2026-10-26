@@ -9,6 +9,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type {
   ApprovalAnswer,
   ClientMessage,
+  ConversationSummary,
+  ReplayItem,
   ProviderId,
   ProviderOption,
   ServerMessage,
@@ -39,6 +41,10 @@ interface State {
   items: ChatItem[];
   busy: boolean;
   session: SessionInfo | null;
+  /** Historial de conversaciones guardadas (la más reciente primero). */
+  conversations: ConversationSummary[];
+  /** Id de la conversación que se ve en pantalla. */
+  conversationId: string | null;
 }
 
 /** Acciones locales (no vienen del servidor) + mensajes del servidor. */
@@ -58,6 +64,29 @@ function appendAssistant(items: ChatItem[], field: "text" | "thinking", delta: s
 
 function updateTool(items: ChatItem[], id: string, patch: Partial<Extract<ChatItem, { kind: "tool" }>>): ChatItem[] {
   return items.map((item) => (item.kind === "tool" && item.id === id ? { ...item, ...patch } : item));
+}
+
+/** Convierte una conversación guardada en elementos del chat. */
+function fromReplay(items: ReplayItem[]): ChatItem[] {
+  return items.map((item): ChatItem => {
+    switch (item.kind) {
+      case "user":
+        return { kind: "user", key: nextKey(), text: item.text };
+      case "assistant":
+        return { kind: "assistant", key: nextKey(), text: item.text, thinking: "" };
+      case "tool":
+        return {
+          kind: "tool",
+          key: nextKey(),
+          id: item.id,
+          name: item.name,
+          summary: item.summary,
+          risk: item.risk,
+          status: item.isError ? "error" : "ok",
+          result: item.result,
+        };
+    }
+  });
 }
 
 function reducer(state: State, action: Action): State {
@@ -92,15 +121,23 @@ function reducer(state: State, action: Action): State {
       return { ...state, items: [...state.items, { kind: "error", key: nextKey(), text: action.message }] };
     case "turn_end":
       return { ...state, items: [...state.items, { kind: "turn_end", key: nextKey(), ...action }] };
-    case "reset_done":
-      return { ...state, items: [] };
+    case "conversations":
+      return { ...state, conversations: action.list };
+    case "conversation":
+      return { ...state, conversationId: action.id, items: fromReplay(action.items) };
   }
 }
 
 export type ConnectionStatus = "connecting" | "open" | "closed";
 
 export function useAgent() {
-  const [state, dispatch] = useReducer(reducer, { items: [], busy: false, session: null });
+  const [state, dispatch] = useReducer(reducer, {
+    items: [],
+    busy: false,
+    session: null,
+    conversations: [],
+    conversationId: null,
+  });
   const [connection, setConnection] = useState<ConnectionStatus>("connecting");
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -132,6 +169,8 @@ export function useAgent() {
     },
     cancel: () => send({ type: "cancel" }),
     reset: () => send({ type: "reset" }),
+    openConversation: (id: string) => send({ type: "open_conversation", id }),
+    deleteConversation: (id: string) => send({ type: "delete_conversation", id }),
     configure: (provider: ProviderId, model: string) => send({ type: "configure", provider, model }),
   };
 }

@@ -77,7 +77,17 @@ Todo lo que entra en `messages` se reenvía en **cada** llamada siguiente. Conse
 
 El modelo decide qué herramienta usar **solo** leyendo su `description` y su esquema. Una descripción ambigua produce un agente torpe. Mira `edit-file.ts`: la descripción explica que `old_string` debe ser único y que hay que leer antes de editar. Cuando el agente se equivoque de forma repetida, lo primero que debes revisar es la descripción de la herramienta y el system prompt.
 
-## 7. Un harness, muchos modelos: adaptadores
+## 7. Memoria: el modelo no recuerda nada
+
+Como la API no tiene estado, "memoria" en un agente significa **qué metes en el contexto de cada llamada**. Este harness tiene tres niveles:
+
+1. **Dentro de una conversación**: el historial `messages` se reenvía entero en cada llamada.
+2. **Entre sesiones de la misma conversación**: ese historial se guarda en disco (`src/persistence/conversation-store.ts`). Reabrir una conversación es volver a cargar esos mensajes en el agente (`Agent.loadHistory`).
+3. **Entre conversaciones distintas**: `AGENTS.md` se inyecta en el system prompt al empezar (`src/prompts/project-memory.ts`). El propio agente lo actualiza con sus herramientas normales, así que la memoria es visible y editable: nada de "cajas negras".
+
+Detalles de ingeniería que verás en el código: la escritura del JSON es **atómica** (archivo temporal + `rename`, para no dejar un archivo a medias si el proceso muere) y el id de conversación que llega del navegador se **valida** antes de usarlo como nombre de archivo (evita *path traversal*).
+
+## 8. Un harness, muchos modelos: adaptadores
 
 El bucle no sabe con qué proveedor habla: depende de la interfaz `ModelClient` (`src/model/client.ts`). Cada proveedor tiene un **adaptador** que traduce:
 
@@ -96,11 +106,11 @@ Diferencias que el adaptador tiene que esconder:
 
 Hay detalles de cada proveedor: Gemini adjunta una "firma de pensamiento" (`extra_content`) a cada llamada y exige recibirla de vuelta, y los planes gratuitos devuelven `429` a menudo, así que el adaptador reintenta con espera exponencial.
 
-## 8. La UI es otra "cara" del mismo agente
+## 9. La UI es otra "cara" del mismo agente
 
 La web no reimplementa nada: el servidor (`src/server/session.ts`) crea el mismo `Agent` que la CLI y convierte sus eventos (`onText`, `onToolCall`, ...) en mensajes WebSocket. Los permisos son una promesa que se resuelve cuando pulsas "Sí" o "No" en el navegador. Por eso el núcleo tiene que estar desacoplado de la interfaz desde el día uno.
 
-## 9. Cómo testear un agente (tu ventaja como QA)
+## 10. Cómo testear un agente (tu ventaja como QA)
 
 El modelo es no determinista y cuesta dinero, así que **se separa**: el bucle depende de la interfaz `ModelClient`, no del SDK. En los tests (`tests/agent.test.ts`) usamos `FakeModel`, un modelo falso con respuestas guionizadas:
 
