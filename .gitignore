@@ -3,3 +3,7 @@ dist/
 .env
 # Transcripts de sesiones que genera el harness
 .harness/
+# Tests E2E (Playwright)
+e2e/.workspace/
+playwright-report/
+test-results/
