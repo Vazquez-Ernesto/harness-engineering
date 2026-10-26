@@ -29,6 +29,12 @@ Siguientes pasos de la UI:
 - [ ] Elegir el workspace desde la UI
 - [ ] Login (p. ej. con Google) cuando haya usuarios remotos — hoy solo es local
 
+## Fase 0.6 — Calidad automática ✅
+
+- [x] Logs legibles en la consola del servidor y configuraciones de IntelliJ
+- [x] Tests E2E con Playwright contra un modelo falso (aprobar, rechazar, cancelar, errores, seguridad)
+- [x] CI en GitHub Actions: typecheck, tests, build y E2E en cada PR
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

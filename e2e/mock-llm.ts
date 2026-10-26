@@ -1,0 +1,99 @@
+/**
+ * Modelo de IA FALSO para los tests E2E.
+ *
+ * Imita una API compatible con OpenAI (como Ollama) pero responde con un
+ * guion fijo. Así los tests son deterministas, rápidos, gratis y no
+ * necesitan internet ni API keys.
+ *
+ * No guarda estado: decide qué responder mirando la conversación que recibe
+ * (el último mensaje del usuario y los resultados de herramientas que ya
+ * hay). El mensaje del usuario lleva una etiqueta que elige el escenario:
+ *
+ *   [crear] notas.md   -> lista archivos, luego pide crear notas.md
+ *   [error]            -> responde HTTP 400 (error del proveedor)
+ *   cualquier otro     -> responde con texto: "Recibido: ..."
+ *
+ * Uso: node --import tsx e2e/mock-llm.ts   (puerto con MOCK_LLM_PORT)
+ */
+import http from "node:http";
+
+interface ChatMessage {
+  role: string;
+  content?: string | null;
+}
+
+type Chunk = Record<string, unknown>;
+
+const PORT = Number(process.env.MOCK_LLM_PORT ?? 11998);
+
+const text = (content: string): Chunk => ({ choices: [{ delta: { content } }] });
+const reasoning = (content: string): Chunk => ({ choices: [{ delta: { reasoning: content } }] });
+const toolCall = (id: string, name: string, args: unknown): Chunk => ({
+  choices: [{ delta: { tool_calls: [{ index: 0, id, function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: "tool_calls" }],
+});
+const stop = (): Chunk => ({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 500, completion_tokens: 40 } });
+
+/** Decide la respuesta a partir de la conversación. */
+function script(messages: ChatMessage[]): Chunk[] | { status: number; body: string } {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  // Solo cuentan los resultados de herramientas DESPUÉS del último mensaje del usuario.
+  const lastUserIndex = messages.map((m) => m.role).lastIndexOf("user");
+  const toolResults = messages.slice(lastUserIndex + 1).filter((m) => m.role === "tool");
+  const lastResult = toolResults.at(-1)?.content ?? "";
+
+  if (lastUser.includes("[error]")) {
+    return { status: 400, body: JSON.stringify({ error: { message: "modelo simulado: petición inválida" } }) };
+  }
+
+  const create = lastUser.match(/\[crear\]\s+(\S+)/);
+  if (create) {
+    const file = create[1]!;
+    if (toolResults.length === 0) {
+      return [text("Voy a mirar qué hay en el proyecto."), toolCall(`call_list_${file}`, "list_files", {})];
+    }
+    if (toolResults.length === 1) {
+      return [reasoning(`No existe ${file}; lo creo.`), toolCall(`call_write_${file}`, "write_file", { path: file, content: `# ${file}\n` })];
+    }
+    if (lastResult.startsWith("ERROR")) {
+      return [text(`Entendido, no creo ${file}.`), stop()];
+    }
+    return [text(`Listo: creé **${file}**.`), stop()];
+  }
+
+  return [text(`Recibido: ${lastUser}`), stop()];
+}
+
+function start(): void {
+  http
+    .createServer((req, res) => {
+      if (req.method === "GET") {
+        res.writeHead(200).end("mock-llm ok");
+        return;
+      }
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        const body = JSON.parse(raw || "{}") as { messages?: ChatMessage[] };
+        const result = script(body.messages ?? []);
+        if (!Array.isArray(result)) {
+          res.writeHead(result.status, { "content-type": "application/json" }).end(result.body);
+          return;
+        }
+        // Streaming SSE con una pequeña pausa entre eventos, como un modelo real.
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        let i = 0;
+        const next = () => {
+          if (i < result.length) {
+            res.write(`data: ${JSON.stringify(result[i++])}\n\n`);
+            setTimeout(next, 30);
+          } else {
+            res.end("data: [DONE]\n\n");
+          }
+        };
+        next();
+      });
+    })
+    .listen(PORT, "127.0.0.1", () => console.log(`mock-llm escuchando en http://127.0.0.1:${PORT}`));
+}
+
+start();

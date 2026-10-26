@@ -1,5 +1,7 @@
 # harness-engineering
 
+[![CI](https://github.com/Vazquez-Ernesto/harness-engineering/actions/workflows/ci.yml/badge.svg)](https://github.com/Vazquez-Ernesto/harness-engineering/actions/workflows/ci.yml)
+
 Un **agente de código para la terminal construido desde cero**, en TypeScript, sobre la API de Claude.
 
 Tiene dos objetivos:
@@ -68,7 +70,10 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `npm run ui` | Compila todo y arranca la interfaz web |
 | `npm run dev:server` + `npm run dev:web` | UI en modo desarrollo (recarga en caliente) |
 | `npm run dev` | Ejecuta el CLI desde el código fuente (tsx) |
-| `npm test` | Corre los tests (vitest). **No usan la API ni gastan tokens** |
+| `npm test` | Tests unitarios y de integración (vitest). **No usan la API ni gastan tokens** |
+| `npm run test:e2e` | Tests E2E con un navegador real (Playwright) contra un modelo simulado |
+| `npm run test:e2e:ui` | Lo mismo, con la interfaz visual de Playwright para ver cada paso |
+| `npm run check` | Todo lo anterior + typecheck: lo mismo que la CI |
 | `npm run typecheck` | Comprueba tipos (servidor y web) |
 | `npm run build` / `npm start` | Compila a `dist/` y ejecuta la CLI compilada |
 
@@ -109,6 +114,22 @@ Detalles a tener en cuenta:
 - "Servidor (debug)" sirve la UI compilada: si cambiaste la web, compílala antes con `npm run build` o usa "Web dev".
 - Para que el agente trabaje sobre otro proyecto, edita la configuración y pon `--cwd ../mi-proyecto` en *Application parameters*.
 
+## Tests y CI
+
+Tres niveles, de más rápido a más realista:
+
+| Nivel | Dónde | Qué prueba |
+|---|---|---|
+| Unitarios | `tests/*.test.ts` | Herramientas, permisos, adaptadores, formato de logs |
+| Integración | `tests/agent.test.ts`, `tests/session.test.ts` | El bucle del agente y la sesión web con un `FakeModel` |
+| E2E | `e2e/*.spec.ts` | La app completa en un navegador: UI → WebSocket → agente → HTTP → modelo |
+
+Los E2E arrancan dos servidores (ver `playwright.config.ts`): un **modelo falso** compatible con OpenAI (`e2e/mock-llm.ts`), que responde según una etiqueta en tu mensaje (`[crear] archivo.md`, `[error]`...), y el **harness real** apuntando a él, con el workspace en `e2e/.workspace/`. Así se prueba todo el recorrido sin red, sin claves y sin gastar tokens.
+
+La primera vez en tu máquina instala el navegador con `npx playwright install chromium`.
+
+**CI**: `.github/workflows/ci.yml` ejecuta typecheck, tests, build y E2E en cada PR y en cada push a `main`. Si un E2E falla, el informe de Playwright (capturas y trazas) queda como *artifact* de la ejecución en la pestaña *Actions* de GitHub. Para abrir una traza: `npx playwright show-trace trace.zip`.
+
 ## Mapa del código
 
 ```
@@ -139,7 +160,9 @@ src/
 web/src/                    La UI en React (Vite)
 ├── useAgent.ts             Hook: WebSocket + reducer con el estado del chat
 └── components/             Header, Composer, ChatItemView
-tests/                      Tests con modelo y proveedor simulados (sin red ni tokens)
+tests/                      Tests unitarios y de integración (sin red ni tokens)
+e2e/                        Tests E2E con Playwright + modelo falso (mock-llm.ts)
+.github/workflows/ci.yml    Integración continua
 ```
 
 Cada sesión queda registrada en `.harness/sessions/*.jsonl` dentro del proyecto sobre el que trabaja el agente: qué se pidió, qué respondió el modelo, qué herramientas usó, qué se aprobó y cuántos tokens costó.
