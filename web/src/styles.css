@@ -192,3 +192,55 @@ body {
   .workspace { display: none; }
   .model-form input { width: 140px; }
 }
+
+/* ── Cuerpo con barra lateral ─────────────── */
+.body { flex: 1; display: flex; min-height: 0; }
+.main-column { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+.sidebar {
+  width: 260px; flex: none;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 10px; overflow-y: auto;
+  border-right: 1px solid var(--border); background: var(--surface);
+}
+.sidebar-new { width: 100%; }
+.sidebar-title {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); margin: 8px 6px 0;
+}
+.sidebar-empty { font-size: 13px; color: var(--muted); margin: 0 6px; }
+.conversation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.conversation { display: flex; align-items: stretch; border-radius: 8px; }
+.conversation:hover, .conversation-active { background: var(--surface-2); }
+.conversation-active { box-shadow: inset 2px 0 0 var(--accent); }
+.conversation-open {
+  flex: 1; min-width: 0; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); background: none; border: 0;
+  padding: 7px 8px; display: flex; flex-direction: column; gap: 1px;
+}
+.conversation-open:disabled { cursor: not-allowed; opacity: 0.6; }
+.conversation-title { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-meta { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-delete {
+  flex: none; width: 28px; cursor: pointer;
+  font-size: 16px; color: var(--muted); background: none; border: 0; border-radius: 6px;
+  opacity: 0;
+}
+.conversation:hover .conversation-delete, .conversation-delete:focus-visible { opacity: 1; }
+.conversation-delete:hover:not(:disabled) { color: var(--danger); }
+
+.sidebar-toggle { display: none; padding: 4px 9px; font-size: 16px; }
+.sidebar-backdrop { display: none; }
+
+@media (max-width: 860px) {
+  .sidebar-toggle { display: inline-block; }
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 20;
+    width: min(300px, 85vw);
+    transform: translateX(-100%); transition: transform 0.2s ease;
+  }
+  .sidebar-open { transform: translateX(0); }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 0.35); }
+  /* En táctil no hay hover: el botón de borrar siempre visible. */
+  .conversation-delete { opacity: 1; }
+}

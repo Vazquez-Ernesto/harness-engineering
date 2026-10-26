@@ -7,7 +7,7 @@ interface Props {
   connection: ConnectionStatus;
   busy: boolean;
   onConfigure: (provider: ProviderId, model: string) => void;
-  onReset: () => void;
+  onToggleSidebar: () => void;
 }
 
 const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
@@ -16,7 +16,7 @@ const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
   closed: "desconectado",
 };
 
-export function Header({ session, connection, busy, onConfigure, onReset }: Props) {
+export function Header({ session, connection, busy, onConfigure, onToggleSidebar }: Props) {
   const [provider, setProvider] = useState<ProviderId | "">("");
   const [model, setModel] = useState("");
 
@@ -37,6 +37,9 @@ export function Header({ session, connection, busy, onConfigure, onReset }: Prop
 
   return (
     <header className="header">
+      <button className="btn btn-ghost sidebar-toggle" onClick={onToggleSidebar} aria-label="Mostrar historial">
+        ☰
+      </button>
       <div className="brand">
         <span className="logo" aria-hidden>
           H
@@ -81,9 +84,6 @@ export function Header({ session, connection, busy, onConfigure, onReset }: Prop
           </span>
         )}
         <span className={`status status-${connection}`}>{CONNECTION_LABEL[connection]}</span>
-        <button className="btn btn-ghost" onClick={onReset} disabled={busy}>
-          Nueva conversación
-        </button>
       </div>
     </header>
   );

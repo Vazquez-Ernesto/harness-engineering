@@ -48,7 +48,7 @@ npm run dev -- --cwd ../mi-proyecto           # trabajar sobre otro proyecto
 npm run dev -- "explica la estructura de este repo"   # una sola tarea y termina
 ```
 
-Dentro del modo interactivo: `/help`, `/usage` (tokens y coste), `/reset`, `/exit`. **Ctrl+C** cancela el turno en curso.
+Dentro del modo interactivo: `/help`, `/usage` (tokens y coste), `/history`, `/reset`, `/exit`. Con `--resume` continúas la última conversación. **Ctrl+C** cancela el turno en curso.
 
 Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntará: `s` (sí), `n` (no) o `t` (sí a todo lo de esa herramienta durante la sesión). `--auto-approve` desactiva las preguntas: úsalo solo en carpetas desechables.
 
@@ -76,6 +76,21 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `npm run check` | Todo lo anterior + typecheck: lo mismo que la CI |
 | `npm run typecheck` | Comprueba tipos (servidor y web) |
 | `npm run build` / `npm start` | Compila a `dist/` y ejecuta la CLI compilada |
+
+## Historial y memoria
+
+**Historial de conversaciones.** Cada conversación se guarda sola al terminar cada respuesta en `<workspace>/.harness/conversations/<id>.json`. Así no se pierden al cerrar la pestaña ni al reiniciar el servidor.
+
+- **UI:** la barra lateral lista las conversaciones (la más reciente arriba). Al hacer clic en una, reaparece en pantalla y el agente **recupera todo el contexto**: puedes seguir donde lo dejaste. "+ Nueva conversación" empieza de cero y la × borra.
+- **CLI:** `npm run dev -- --resume` continúa la última; `/history` lista las guardadas y `--resume <id>` continúa una concreta.
+
+**Memoria del proyecto (`AGENTS.md`).** Las conversaciones no se recuerdan entre sí. Para lo que el agente debe saber *siempre* (cómo se corren los tests, convenciones, carpetas prohibidas), crea un `AGENTS.md` en la raíz del proyecto: el agente lo lee al empezar cada conversación. Si le dices "recuerda que…", lo añade él mismo, pidiéndote permiso porque es una escritura. Como es un archivo normal, lo puedes revisar, editar y subir a git para compartirlo con tu equipo.
+
+| | Dónde | Para qué |
+|---|---|---|
+| Conversación | `.harness/conversations/*.json` | Continuar una charla concreta con todo su contexto |
+| Memoria | `AGENTS.md` | Reglas y datos que valen para todas las conversaciones |
+| Transcript | `.harness/sessions/*.jsonl` | Log completo para auditar qué pasó (no se usa para continuar) |
 
 ## Logs y depuración
 
@@ -155,7 +170,8 @@ src/
 │   └── read-file · list-files · search-files · edit-file · write-file · bash
 ├── permissions/            Quién decide si una acción se ejecuta
 ├── observability/          Transcript JSONL de cada sesión + tokens y coste
-├── prompts/system.ts       Instrucciones de trabajo del agente
+├── persistence/            Conversaciones guardadas en disco y cómo redibujarlas
+├── prompts/                System prompt + memoria del proyecto (AGENTS.md)
 └── ui/terminal.ts          Cómo se pinta todo en la terminal
 web/src/                    La UI en React (Vite)
 ├── useAgent.ts             Hook: WebSocket + reducer con el estado del chat

@@ -11,6 +11,8 @@
  *   npm run dev -- "explica este repo"  -> una sola tarea y termina
  *   npm run dev -- --cwd ../otro-proyecto
  *   npm run dev -- --auto-approve       -> no pregunta permisos (¡cuidado!)
+ *   npm run dev -- --resume             -> continúa la última conversación
+ *   npm run dev -- --resume <id>        -> continúa una conversación concreta (ver /history)
  */
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -19,21 +21,38 @@ import { JsonlTranscript } from "./observability/transcript.js";
 import { formatUsage } from "./observability/usage.js";
 import { createAgent } from "./agent/create-agent.js";
 import type { TurnResult } from "./agent/agent.js";
+import {
+  ConversationStore,
+  deriveTitle,
+  isValidConversationId,
+  newConversationId,
+} from "./persistence/conversation-store.js";
 import { bold, createTerminalApprover, createTerminalEvents, cyan, dim, red } from "./ui/terminal.js";
 
 interface CliArgs {
   cwd: string;
   autoApprove: boolean;
   prompt: string | null;
+  /** null = conversación nueva; "latest" = la última; o un id concreto. */
+  resume: string | null;
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { cwd: process.cwd(), autoApprove: false, prompt: null };
+  const args: CliArgs = { cwd: process.cwd(), autoApprove: false, prompt: null, resume: null };
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "--cwd") args.cwd = path.resolve(argv[++i] ?? ".");
     else if (arg === "--auto-approve") args.autoApprove = true;
+    else if (arg === "--resume") {
+      const next = argv[i + 1];
+      if (next && isValidConversationId(next)) {
+        args.resume = next;
+        i++;
+      } else {
+        args.resume = "latest";
+      }
+    }
     else rest.push(arg);
   }
   if (rest.length > 0) args.prompt = rest.join(" ");
@@ -43,6 +62,7 @@ function parseArgs(argv: string[]): CliArgs {
 const HELP = `Comandos:
   /help    muestra esta ayuda
   /usage   tokens y coste acumulados de la sesión
+  /history conversaciones guardadas (continúa una con --resume <id>)
   /reset   empieza una conversación nueva
   /exit    salir
 Ctrl+C cancela el turno en curso.`;
@@ -65,6 +85,39 @@ async function main(): Promise<void> {
 
   transcript.record({ type: "session_start", cwd: args.cwd, provider: config.provider, model: config.model });
 
+  // Persistencia: cada turno se guarda en .harness/conversations/ para poder continuar luego.
+  const store = new ConversationStore(args.cwd);
+  let conversationId = newConversationId();
+  let createdAt = new Date().toISOString();
+  if (args.resume) {
+    const saved = args.resume === "latest" ? store.latest() : store.load(args.resume);
+    if (!saved) {
+      console.error(red(args.resume === "latest" ? "No hay conversaciones guardadas todavía." : `No encontré la conversación ${args.resume}.`));
+      process.exit(1);
+    }
+    agent.loadHistory(saved.messages);
+    conversationId = saved.id;
+    createdAt = saved.createdAt;
+    console.log(dim(`Continuando "${saved.title}" (${saved.messages.length} mensajes).`));
+  }
+
+  function saveConversation(): void {
+    if (agent.messages.length === 0) return;
+    try {
+      store.save({
+        id: conversationId,
+        title: deriveTitle(agent.messages),
+        createdAt,
+        updatedAt: new Date().toISOString(),
+        provider: config.provider,
+        model: config.model,
+        messages: agent.messages,
+      });
+    } catch (err) {
+      process.stdout.write(`${red("No pude guardar la conversación:")} ${(err as Error).message}\n`);
+    }
+  }
+
   // Ctrl+C: si hay un turno en marcha lo cancela; si no, sale.
   let current: AbortController | null = null;
   rl.on("SIGINT", () => {
@@ -84,6 +137,7 @@ async function main(): Promise<void> {
       return null;
     } finally {
       current = null;
+      saveConversation();
     }
   }
 
@@ -110,9 +164,15 @@ async function main(): Promise<void> {
     if (input === "/exit") break;
     if (input === "/help") console.log(HELP);
     else if (input === "/usage") console.log(formatUsage(config.model, agent.totalUsage));
-    else if (input === "/reset") {
+    else if (input === "/history") {
+      const list = store.list().slice(0, 15);
+      if (list.length === 0) console.log(dim("No hay conversaciones guardadas."));
+      for (const c of list) console.log(`${dim(c.id)}  ${c.title} ${dim(`· ${c.updatedAt.slice(0, 16).replace("T", " ")}`)}`);
+    } else if (input === "/reset") {
       agent.reset();
-      console.log(dim("Conversación reiniciada."));
+      conversationId = newConversationId();
+      createdAt = new Date().toISOString();
+      console.log(dim("Conversación nueva (la anterior quedó guardada)."));
     } else await runTurn(input);
   }
   rl.close();
