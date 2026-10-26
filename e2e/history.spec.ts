@@ -71,3 +71,20 @@ test("se puede borrar una conversación del historial", async ({ page }) => {
   await expect(history(page).getByText(title)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "¿En qué trabajamos?" })).toBeVisible();
 });
+
+test("en móvil el historial se abre con ☰ y se cierra con Escape o tocando fuera", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await openChat(page);
+  const newButton = history(page).getByRole("button", { name: "Nueva conversación" });
+  await expect(newButton).not.toBeInViewport();
+
+  await page.getByRole("button", { name: "Mostrar historial" }).click();
+  await expect(newButton).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(newButton).not.toBeInViewport();
+
+  await page.getByRole("button", { name: "Mostrar historial" }).click();
+  await expect(newButton).toBeInViewport();
+  await page.getByRole("button", { name: "Cerrar historial" }).click({ position: { x: 370, y: 400 } });
+  await expect(newButton).not.toBeInViewport();
+});

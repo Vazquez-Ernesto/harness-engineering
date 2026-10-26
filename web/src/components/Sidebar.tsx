@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { ConversationSummary } from "../../../src/server/protocol";
 
 interface Props {
@@ -23,9 +24,20 @@ function relativeTime(iso: string): string {
 }
 
 export function Sidebar({ conversations, currentId, busy, open, onNew, onOpen, onDelete, onClose }: Props) {
+  // En móvil, Escape cierra el panel (además de tocar fuera).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   return (
     <>
-      {open && <div className="sidebar-backdrop" onClick={onClose} />}
+      {/* Un <button> y no un <div onClick>: así también funciona con teclado y lectores de pantalla. */}
+      {open && <button type="button" className="sidebar-backdrop" aria-label="Cerrar historial" onClick={onClose} />}
       <aside className={`sidebar ${open ? "sidebar-open" : ""}`} aria-label="Historial de conversaciones">
         <button className="btn btn-primary sidebar-new" onClick={onNew} disabled={busy}>
           + Nueva conversación
