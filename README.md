@@ -59,6 +59,7 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `HARNESS_EFFORT` | `high` | Solo Anthropic: cuánto razona el modelo (`low` … `max`) |
 | `HARNESS_MAX_STEPS` | `50` | Máximo de llamadas al modelo por cada mensaje tuyo |
 | `HARNESS_PORT` | `4317` | Puerto de la UI web |
+| `HARNESS_LOG` | `info` | Log en la consola del servidor: `off`, `info` o `debug` |
 
 ## Scripts
 
@@ -70,6 +71,43 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `npm test` | Corre los tests (vitest). **No usan la API ni gastan tokens** |
 | `npm run typecheck` | Comprueba tipos (servidor y web) |
 | `npm run build` / `npm start` | Compila a `dist/` y ejecuta la CLI compilada |
+
+## Logs y depuración
+
+Hay tres sitios donde mirar qué hace el agente:
+
+1. **Consola del servidor** (la de IntelliJ o la terminal de `npm run ui`). Una línea por paso:
+
+   ```
+   00:46:08 [s1] › usuario: Crea un README para este proyecto
+   00:46:09 [s1] ◆ modelo: paso 1 · stop=tool_use · 0 in / 0 out · pide: list_files
+   00:46:09 [s1] ⏺ list_files {"path":".","max_depth":3}
+   00:46:09 [s1] ✓ permiso list_files: lectura permitida por defecto
+   00:46:09 [s1] ↳ list_files: (carpeta vacía)
+   00:46:10 [s1] ■ fin del turno · completed · 3 pasos · 812 in / 64 out
+   ```
+
+   `[s1]` identifica la pestaña. Con `HARNESS_LOG=debug` verás además cada petición HTTP al modelo (`→` / `←` con su latencia), el texto completo de las respuestas y los resultados de las herramientas. `HARNESS_LOG=off` lo apaga.
+
+2. **Transcript JSONL**: `<workspace>/.harness/sessions/<fecha>.jsonl`, con todo en crudo. Ideal para analizar una sesión después.
+
+3. **DevTools del navegador** → pestaña *Network* → filtro *WS* → mensajes de `/ws`: lo que viaja entre la UI y el servidor.
+
+### Desde IntelliJ
+
+Necesitas **IntelliJ IDEA Ultimate** (o WebStorm): la edición Community no trae soporte para Node.js. El repo incluye configuraciones listas en `.run/`; IntelliJ las muestra solas en el desplegable de ejecución:
+
+| Configuración | Qué hace |
+|---|---|
+| **UI completa (compila y arranca)** | Equivale a `npm run ui`. Abre http://localhost:4317 |
+| **Servidor (debug con breakpoints)** | Arranca el servidor desde el código TypeScript con `HARNESS_LOG=debug`. Úsala con el botón 🐞 *Debug* para poner breakpoints, por ejemplo en `src/agent/agent.ts` |
+| **Web dev (Vite, recarga en caliente)** | La UI en http://localhost:5173. Úsala junto con la de debug del servidor |
+| **Tests** | `npm test` |
+
+Detalles a tener en cuenta:
+- El `.env` se lee desde el **directorio de trabajo**, que debe ser la raíz del repo (las configuraciones ya lo tienen así).
+- "Servidor (debug)" sirve la UI compilada: si cambiaste la web, compílala antes con `npm run build` o usa "Web dev".
+- Para que el agente trabaje sobre otro proyecto, edita la configuración y pon `--cwd ../mi-proyecto` en *Application parameters*.
 
 ## Mapa del código
 
