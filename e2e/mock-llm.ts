@@ -9,9 +9,14 @@
  * (el último mensaje del usuario y los resultados de herramientas que ya
  * hay). El mensaje del usuario lleva una etiqueta que elige el escenario:
  *
- *   [crear] notas.md   -> lista archivos, luego pide crear notas.md
- *   [error]            -> responde HTTP 400 (error del proveedor)
- *   cualquier otro     -> responde con texto: "Recibido: ..."
+ *   [crear-aprobado] (y las demás claves de FILES) -> lista archivos y pide crear ese archivo
+ *   [error]          -> responde HTTP 400 (error del proveedor)
+ *   cualquier otro   -> responde "Mensaje recibido."
+ *
+ * Importante: NUNCA devuelve texto que venga de la petición, solo textos
+ * constantes de este archivo. Reflejar la entrada en la respuesta es el
+ * patrón de una vulnerabilidad XSS reflejada, y SonarCloud lo marca aunque
+ * sea código de test.
  *
  * Uso: node --import tsx e2e/mock-llm.ts   (puerto con MOCK_LLM_PORT)
  */
@@ -25,6 +30,13 @@ interface ChatMessage {
 type Chunk = Record<string, unknown>;
 
 const PORT = Number(process.env.MOCK_LLM_PORT ?? 11998);
+
+/** Escenarios de creación de archivos: etiqueta -> archivo que el "modelo" crea. */
+const FILES: Record<string, string> = {
+  "crear-aprobado": "aprobado.md",
+  "crear-rechazado": "rechazado.md",
+  "crear-cancelado": "cancelado.md",
+};
 
 const text = (content: string): Chunk => ({ choices: [{ delta: { content } }] });
 const reasoning = (content: string): Chunk => ({ choices: [{ delta: { reasoning: content } }] });
@@ -45,9 +57,9 @@ function script(messages: ChatMessage[]): Chunk[] | { status: number; body: stri
     return { status: 400, body: JSON.stringify({ error: { message: "modelo simulado: petición inválida" } }) };
   }
 
-  const create = lastUser.match(/\[crear\]\s+(\S+)/);
-  if (create) {
-    const file = create[1]!;
+  const tag = Object.keys(FILES).find((key) => lastUser.includes(`[${key}]`));
+  if (tag) {
+    const file = FILES[tag]!;
     if (toolResults.length === 0) {
       return [text("Voy a mirar qué hay en el proyecto."), toolCall(`call_list_${file}`, "list_files", {})];
     }
@@ -60,7 +72,7 @@ function script(messages: ChatMessage[]): Chunk[] | { status: number; body: stri
     return [text(`Listo: creé **${file}**.`), stop()];
   }
 
-  return [text(`Recibido: ${lastUser}`), stop()];
+  return [text("Mensaje recibido."), stop()];
 }
 
 function start(): void {

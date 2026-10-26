@@ -35,7 +35,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `npm run build && node e2e/reset-workspace.mjs ${WORKSPACE} && node dist/server/server.js --cwd ${WORKSPACE}`,
+      command: `npm run build && node e2e/reset-workspace.mjs && node dist/server/server.js --cwd ${WORKSPACE}`,
       url: `http://127.0.0.1:${HARNESS_PORT}`,
       timeout: 120_000,
       reuseExistingServer: !process.env.CI,

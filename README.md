@@ -124,7 +124,7 @@ Tres niveles, de más rápido a más realista:
 | Integración | `tests/agent.test.ts`, `tests/session.test.ts` | El bucle del agente y la sesión web con un `FakeModel` |
 | E2E | `e2e/*.spec.ts` | La app completa en un navegador: UI → WebSocket → agente → HTTP → modelo |
 
-Los E2E arrancan dos servidores (ver `playwright.config.ts`): un **modelo falso** compatible con OpenAI (`e2e/mock-llm.ts`), que responde según una etiqueta en tu mensaje (`[crear] archivo.md`, `[error]`...), y el **harness real** apuntando a él, con el workspace en `e2e/.workspace/`. Así se prueba todo el recorrido sin red, sin claves y sin gastar tokens.
+Los E2E arrancan dos servidores (ver `playwright.config.ts`): un **modelo falso** compatible con OpenAI (`e2e/mock-llm.ts`), que responde según una etiqueta en tu mensaje (`[crear-aprobado]`, `[error]`...) y que solo devuelve textos constantes, y el **harness real** apuntando a él, con el workspace en `e2e/.workspace/`. Así se prueba todo el recorrido sin red, sin claves y sin gastar tokens.
 
 La primera vez en tu máquina instala el navegador con `npx playwright install chromium`.
 
