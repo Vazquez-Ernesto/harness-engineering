@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
 import { loadConfig, loadDotEnv } from "../config.js";
 import { Session } from "./session.js";
+import { ConsoleLog, parseLogLevel } from "../observability/console-log.js";
 import type { ClientMessage, ServerMessage } from "./protocol.js";
 
 const HOST = "127.0.0.1";
@@ -84,22 +85,30 @@ function main(): void {
   const config = loadConfig();
   const port = Number(process.env.HARNESS_PORT ?? 4317);
   const webDir = findWebDir();
+  const logLevel = parseLogLevel(process.env.HARNESS_LOG);
+  let sessionCounter = 0;
 
   const server = http.createServer((req, res) => serveStatic(webDir, req, res));
   const wss = new WebSocketServer({
     server,
     path: "/ws",
-    verifyClient: ({ origin }: { origin?: string }) => isAllowedOrigin(origin, port),
+    verifyClient: ({ origin }: { origin?: string }) => {
+      const allowed = isAllowedOrigin(origin, port);
+      if (!allowed) console.warn(`WebSocket rechazado: origen no permitido (${origin ?? "sin Origin"})`);
+      return allowed;
+    },
   });
 
   wss.on("connection", (socket: WebSocket) => {
     const send = (message: ServerMessage) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
     };
+    const log = new ConsoleLog(`s${++sessionCounter}`, logLevel);
     let session: Session;
     try {
-      session = new Session({ config, workspaceRoot: cwd, send });
+      session = new Session({ config, workspaceRoot: cwd, send, log });
     } catch (err) {
+      log.info(`ERROR al crear la sesión: ${(err as Error).message}`);
       send({ type: "error", message: (err as Error).message });
       socket.close();
       return;
@@ -116,13 +125,17 @@ function main(): void {
       session.handle(message).catch((err: Error) => send({ type: "error", message: err.message }));
     });
     // Si cierras la pestaña, se cancela lo que estuviera haciendo el agente.
-    socket.on("close", () => session.cancel());
+    socket.on("close", () => {
+      log.info("pestaña desconectada");
+      session.cancel();
+    });
   });
 
   server.listen(port, HOST, () => {
     console.log(`harness UI → http://localhost:${port}`);
     console.log(`proveedor: ${config.provider} · modelo: ${config.model}`);
     console.log(`workspace: ${cwd}`);
+    console.log(`log: ${logLevel} (cámbialo con HARNESS_LOG=off|info|debug)`);
     if (!webDir) console.log("(la web no está compilada: usa `npm run dev:web` y abre http://localhost:5173)");
   });
 }

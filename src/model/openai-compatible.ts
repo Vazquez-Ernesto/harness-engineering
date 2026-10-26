@@ -88,6 +88,8 @@ export interface OpenAICompatibleOptions {
   maxRetries?: number;
   /** Espera base entre reintentos (ms). Se duplica en cada intento. */
   retryBaseMs?: number;
+  /** Dónde contar qué se envía y qué vuelve (la consola del servidor). */
+  log?: (message: string) => void;
 }
 
 // ── Traducción: formato interno -> OpenAI ──────────────────────────────────
@@ -215,6 +217,10 @@ export class OpenAICompatibleModelClient implements ModelClient {
       stream_options: { include_usage: true },
     };
 
+    const started = Date.now();
+    this.options.log?.(
+      `→ ${this.options.provider} ${this.options.model} · ${body.messages.length} mensajes · ${tools.length} herramientas`,
+    );
     const response = await this.post(JSON.stringify(body), signal);
 
     let text = "";
@@ -256,6 +262,10 @@ export class OpenAICompatibleModelClient implements ModelClient {
         if (part.extra_content !== undefined) acc.extra = part.extra_content;
       }
     }
+
+    this.options.log?.(
+      `← ${this.options.provider} ${Date.now() - started} ms · finish=${finishReason} · ${text.length} caracteres · ${calls.size} llamadas a herramientas`,
+    );
 
     // ── Traducción de vuelta: OpenAI -> formato interno ──
     const content: BetaContentBlock[] = [];
@@ -315,6 +325,7 @@ export class OpenAICompatibleModelClient implements ModelClient {
       // Respeta "retry-after" (segundos) si el proveedor lo manda; si no, backoff exponencial.
       const retryAfter = Number(response.headers.get("retry-after"));
       const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : retryBaseMs * 2 ** attempt;
+      this.options.log?.(`↻ ${provider} respondió ${response.status}; reintento ${attempt + 1}/${maxRetries} en ${waitMs} ms`);
       await sleep(waitMs, signal);
     }
   }

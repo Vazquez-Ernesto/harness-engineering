@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Servidor (debug con breakpoints)" type="NodeJSConfigurationType" node-parameters="--import tsx" path-to-js-file="src/server/server.ts" working-dir="$PROJECT_DIR$">
+    <envs>
+      <env name="HARNESS_LOG" value="debug" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

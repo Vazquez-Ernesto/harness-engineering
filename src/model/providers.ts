@@ -65,7 +65,12 @@ export interface ModelSelection {
   effort: Effort;
 }
 
-export function createModelClient(selection: ModelSelection, env: NodeJS.ProcessEnv = process.env): ModelClient {
+export function createModelClient(
+  selection: ModelSelection,
+  env: NodeJS.ProcessEnv = process.env,
+  /** Opcional: recibe líneas de log sobre las peticiones HTTP. */
+  log?: (message: string) => void,
+): ModelClient {
   const { provider, model } = selection;
   if (!isConfigured(provider, env)) {
     throw new Error(`Falta ${PROVIDERS[provider].apiKeyEnv} para usar ${PROVIDERS[provider].label}.`);
@@ -79,6 +84,7 @@ export function createModelClient(selection: ModelSelection, env: NodeJS.Process
         model,
         baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
         apiKey: env.GEMINI_API_KEY,
+        log,
       });
     case "openrouter":
       return new OpenAICompatibleModelClient({
@@ -88,6 +94,7 @@ export function createModelClient(selection: ModelSelection, env: NodeJS.Process
         apiKey: env.OPENROUTER_API_KEY,
         // OpenRouter usa estas cabeceras (opcionales) para identificar la app.
         headers: { "X-Title": "harness-engineering" },
+        log,
       });
     case "ollama":
       return new OpenAICompatibleModelClient({
@@ -96,6 +103,7 @@ export function createModelClient(selection: ModelSelection, env: NodeJS.Process
         // Con clave -> Ollama Cloud. Sin clave -> tu Ollama local.
         baseURL: env.OLLAMA_BASE_URL ?? (env.OLLAMA_API_KEY ? "https://ollama.com/v1" : "http://localhost:11434/v1"),
         apiKey: env.OLLAMA_API_KEY,
+        log,
       });
   }
 }

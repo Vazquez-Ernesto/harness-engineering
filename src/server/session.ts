@@ -11,7 +11,8 @@ import type { HarnessConfig } from "../config.js";
 import type { ModelClient } from "../model/client.js";
 import { PROVIDERS, isConfigured, isProviderId } from "../model/providers.js";
 import type { ApprovalAnswer, ApprovalRequest } from "../permissions/permissions.js";
-import { JsonlTranscript, nullTranscript, type Transcript } from "../observability/transcript.js";
+import { JsonlTranscript, type Transcript } from "../observability/transcript.js";
+import { teeTranscript, type ConsoleLog } from "../observability/console-log.js";
 import { estimateCostUsd } from "../observability/usage.js";
 import type * as Protocol from "./protocol.js";
 import type { ClientMessage, ProviderOption, ServerMessage } from "./protocol.js";
@@ -39,20 +40,33 @@ export interface SessionOptions {
   modelFactory?: (config: HarnessConfig) => ModelClient;
   /** Para tests: false = no escribir transcript en disco. */
   persistTranscript?: boolean;
+  /** Log en la consola del servidor. Si falta, no se muestra nada. */
+  log?: ConsoleLog;
 }
 
 export class Session {
   private config: HarnessConfig;
   /** null si el proveedor elegido no tiene clave: la web puede elegir otro. */
   private agent: Agent | null = null;
-  private readonly transcript: Transcript & { file?: string };
+  /** Todos los eventos van a la vez al archivo JSONL y a la consola. */
+  private readonly transcript: Transcript;
+  private readonly transcriptFile: string;
   private running: AbortController | null = null;
   /** Aprobaciones esperando respuesta del usuario, por id de tool_use. */
   private readonly pendingApprovals = new Map<string, (answer: ApprovalAnswer) => void>();
 
   constructor(private readonly options: SessionOptions) {
     this.config = options.config;
-    this.transcript = options.persistTranscript === false ? nullTranscript : new JsonlTranscript(options.workspaceRoot);
+    const targets: Transcript[] = [];
+    if (options.persistTranscript !== false) {
+      const jsonl = new JsonlTranscript(options.workspaceRoot);
+      this.transcriptFile = jsonl.file;
+      targets.push(jsonl);
+    } else {
+      this.transcriptFile = "";
+    }
+    if (options.log) targets.push(options.log);
+    this.transcript = teeTranscript(...targets);
     this.transcript.record({ type: "session_start", ui: "web", provider: this.config.provider, model: this.config.model });
     this.sendSessionInfo();
     try {
@@ -73,6 +87,7 @@ export class Session {
       workspaceRoot: this.options.workspaceRoot,
       model: this.options.modelFactory?.(this.config),
       transcript: this.transcript,
+      log: this.options.log ? (message) => this.options.log!.debug(message) : undefined,
       approver: (request) => this.requestApproval(request),
       events: {
         onText: (delta) => send({ type: "text", delta }),
@@ -97,7 +112,7 @@ export class Session {
       model: this.config.model,
       workspace: this.options.workspaceRoot,
       providers,
-      transcriptFile: this.transcript.file ?? "",
+      transcriptFile: this.transcriptFile,
     });
   }
 

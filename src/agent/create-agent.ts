@@ -20,12 +20,14 @@ export interface CreateAgentOptions {
   transcript?: Transcript;
   /** Para tests: sustituye al modelo real. */
   model?: ModelClient;
+  /** Líneas de log del adaptador del modelo (peticiones HTTP, reintentos). */
+  log?: (message: string) => void;
 }
 
 export function createAgent(options: CreateAgentOptions): Agent {
   const { config, workspaceRoot } = options;
   return new Agent({
-    model: options.model ?? createModelClient(config),
+    model: options.model ?? createModelClient(config, process.env, options.log),
     tools: createDefaultRegistry(),
     permissions: new PermissionManager(options.permissionMode ?? "ask", options.approver),
     system: buildSystemPrompt({
