@@ -40,6 +40,14 @@ Siguientes pasos de la UI:
 - [x] Barra lateral con historial en la UI; `--resume` y `/history` en la CLI
 - [x] Memoria del proyecto con `AGENTS.md`, que el agente lee y actualiza
 
+## Fase 0.8 — Agente de QA: diagnóstico ✅
+
+Decisión de producto: **agente de QA, local y en CI** (ver [PRODUCTO.md](PRODUCTO.md)).
+
+- [x] `harness diagnose`: corre los tests y, si fallan, el agente investiga y entrega un informe con formato fijo
+- [x] Política de permisos de solo lectura (solo re-ejecuta el comando exacto de tests)
+- [x] Proyecto demo con bug sembrado + E2E de la CLI real
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

@@ -26,7 +26,17 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Opcional: usar un Chromium ya instalado en vez del que descarga Playwright
+        // (útil en máquinas sin red para descargarlo). En CI no se define.
+        launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
+      },
+    },
+  ],
   webServer: [
     {
       command: "node --import tsx e2e/mock-llm.ts",

@@ -110,7 +110,7 @@ describe("Agent", () => {
 
     const [toolResult] = lastToolResults(model);
     expect(toolResult).toMatchObject({ is_error: true });
-    expect(toolResult!.content).toContain("no permitió");
+    expect(toolResult!.content).toContain("no permitida");
     await expect(fs.access(path.join(root, "x.txt"))).rejects.toThrow();
   });
 

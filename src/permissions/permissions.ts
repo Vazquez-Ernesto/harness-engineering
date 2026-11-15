@@ -30,17 +30,26 @@ export interface PermissionDecision {
   reason: string;
 }
 
+/**
+ * Política automática: decide sin preguntar a nadie (CI, modo diagnóstico).
+ * Devuelve null para "no opino": entonces decide el modo/approver de siempre.
+ */
+export type PermissionPolicy = (request: ApprovalRequest) => PermissionDecision | null;
+
 export class PermissionManager {
   private readonly alwaysAllowed = new Set<string>();
 
   constructor(
     private readonly mode: PermissionMode,
     private readonly approver: Approver,
+    private readonly policy?: PermissionPolicy,
   ) {}
 
   async check(request: ApprovalRequest): Promise<PermissionDecision> {
     const { tool } = request;
     if (tool.risk === "read") return { allowed: true, reason: "lectura permitida por defecto" };
+    const byPolicy = this.policy?.(request);
+    if (byPolicy) return byPolicy;
     if (this.mode === "auto-approve") return { allowed: true, reason: "modo auto-approve" };
     if (this.alwaysAllowed.has(tool.name)) return { allowed: true, reason: "permitido para toda la sesión" };
 

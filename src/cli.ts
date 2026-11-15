@@ -13,6 +13,7 @@
  *   npm run dev -- --auto-approve       -> no pregunta permisos (¡cuidado!)
  *   npm run dev -- --resume             -> continúa la última conversación
  *   npm run dev -- --resume <id>        -> continúa una conversación concreta (ver /history)
+ *   npm run dev -- diagnose --test "npm test"   -> diagnostica tests en rojo (ver src/qa/)
  */
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -68,6 +69,12 @@ const HELP = `Comandos:
 Ctrl+C cancela el turno en curso.`;
 
 async function main(): Promise<void> {
+  // Subcomando de QA: corre aparte del modo interactivo.
+  if (process.argv[2] === "diagnose") {
+    const { runDiagnoseCli } = await import("./qa/cli-diagnose.js");
+    process.exitCode = await runDiagnoseCli(process.argv.slice(3));
+    return;
+  }
   const args = parseArgs(process.argv.slice(2));
   loadDotEnv();
   const config = loadConfig();
