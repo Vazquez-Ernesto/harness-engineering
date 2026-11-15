@@ -12,6 +12,7 @@
  *   [crear-aprobado] (y las demás claves de FILES) -> lista archivos y pide crear ese archivo
  *   [error]          -> responde HTTP 400 (error del proveedor)
  *   [contexto]       -> dice cuántos mensajes del usuario recibió (prueba que llega el historial)
+ *   <test_output>    -> diagnóstico de `harness diagnose` sobre examples/tienda-demo
  *   cualquier otro   -> responde "Mensaje recibido."
  *
  * Importante: NUNCA devuelve texto que venga de la petición, solo textos
@@ -31,6 +32,15 @@ interface ChatMessage {
 type Chunk = Record<string, unknown>;
 
 const PORT = Number(process.env.MOCK_LLM_PORT ?? 11998);
+
+/** Informe fijo para el escenario de diagnóstico (examples/tienda-demo). */
+const DIAGNOSIS_REPORT = `## Diagnóstico
+**Tests que fallan:** un 10 % de descuento sobre 100 deja 90
+**Tipo:** bug en el código
+**Causa:** precioConDescuento trata el porcentaje como fracción.
+**Evidencia:** src/descuento.js:8 hace precio - precio * porcentaje
+**Arreglo propuesto:** usar precio - precio * porcentaje / 100
+**Confianza:** alta, el test y el código no dejan dudas`;
 
 /** Escenarios de creación de archivos: etiqueta -> archivo que el "modelo" crea. */
 const FILES: Record<string, string> = {
@@ -56,6 +66,13 @@ function script(messages: ChatMessage[]): Chunk[] | { status: number; body: stri
 
   if (lastUser.includes("[error]")) {
     return { status: 400, body: JSON.stringify({ error: { message: "modelo simulado: petición inválida" } }) };
+  }
+
+  if (lastUser.includes("<test_output>")) {
+    if (toolResults.length === 0) {
+      return [text("Miro el código del descuento."), toolCall("call_diag_read", "read_file", { path: "src/descuento.js" })];
+    }
+    return [text(DIAGNOSIS_REPORT), stop()];
   }
 
   if (lastUser.includes("[contexto]")) {

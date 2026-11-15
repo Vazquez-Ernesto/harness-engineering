@@ -238,7 +238,7 @@ export class Agent {
     const decision = await permissions.check({ toolUseId: toolUse.id, tool, input: parsed.data, summary });
     this.transcript.record({ type: "permission", tool: tool.name, id: toolUse.id, ...decision });
     if (!decision.allowed) {
-      return reply(`El usuario no permitió esta acción (${decision.reason}). No la reintentes; pregunta cómo seguir.`, true);
+      return reply(`Acción no permitida: ${decision.reason}. No la reintentes; busca otra forma o explica qué necesitarías.`, true);
     }
 
     const ctx: ToolContext = { workspaceRoot, signal };

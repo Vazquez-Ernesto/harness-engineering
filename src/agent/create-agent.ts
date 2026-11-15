@@ -7,7 +7,12 @@ import type { HarnessConfig } from "../config.js";
 import { createModelClient } from "../model/providers.js";
 import type { ModelClient } from "../model/client.js";
 import { createDefaultRegistry } from "../tools/registry.js";
-import { PermissionManager, type Approver, type PermissionMode } from "../permissions/permissions.js";
+import {
+  PermissionManager,
+  type Approver,
+  type PermissionMode,
+  type PermissionPolicy,
+} from "../permissions/permissions.js";
 import { buildSystemPrompt } from "../prompts/system.js";
 import { loadProjectMemory } from "../prompts/project-memory.js";
 import type { Transcript } from "../observability/transcript.js";
@@ -17,6 +22,8 @@ export interface CreateAgentOptions {
   workspaceRoot: string;
   approver: Approver;
   permissionMode?: PermissionMode;
+  /** Reglas automáticas que se aplican antes de preguntar (p. ej. modo diagnóstico). */
+  policy?: PermissionPolicy;
   events?: AgentEvents;
   transcript?: Transcript;
   /** Para tests: sustituye al modelo real. */
@@ -30,7 +37,7 @@ export function createAgent(options: CreateAgentOptions): Agent {
   return new Agent({
     model: options.model ?? createModelClient(config, process.env, options.log),
     tools: createDefaultRegistry(),
-    permissions: new PermissionManager(options.permissionMode ?? "ask", options.approver),
+    permissions: new PermissionManager(options.permissionMode ?? "ask", options.approver, options.policy),
     system: buildSystemPrompt({
       workspaceRoot,
       platform: process.platform,

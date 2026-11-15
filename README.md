@@ -77,6 +77,29 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `npm run typecheck` | Comprueba tipos (servidor y web) |
 | `npm run build` / `npm start` | Compila a `dist/` y ejecuta la CLI compilada |
 
+## Diagnóstico de tests (agente de QA)
+
+La función principal del producto (ver [docs/PRODUCTO.md](docs/PRODUCTO.md)): ejecuta tus tests y, si fallan, el agente investiga **sin modificar nada** y entrega un informe.
+
+```bash
+npm run diagnose -- --cwd ../mi-proyecto --test "npm test" --out informe.md
+```
+
+```
+## Diagnóstico
+**Tests que fallan:** un 10 % de descuento sobre 100 deja 90
+**Tipo:** bug en el código
+**Causa:** precioConDescuento trata el porcentaje como fracción.
+**Evidencia:** src/descuento.js:8 hace precio - precio * porcentaje
+**Arreglo propuesto:** usar precio - precio * porcentaje / 100
+**Confianza:** alta, el test y el código no dejan dudas
+```
+
+- **Tipos de fallo:** bug en el código, test incorrecto, flaky o entorno.
+- **Solo lectura:** puede leer archivos y re-ejecutar *exactamente* tu comando de tests (por ejemplo, para comprobar si es flaky). Escribir o ejecutar cualquier otra cosa se rechaza, así que es seguro en CI.
+- **Código de salida:** `0` los tests pasan, `1` fallan y hay diagnóstico, `2` no se pudo diagnosticar.
+- **Pruébalo:** `examples/tienda-demo` tiene un bug sembrado: `npm run diagnose -- --cwd examples/tienda-demo --test "npm test"`.
+
 ## Historial y memoria
 
 **Historial de conversaciones.** Cada conversación se guarda sola al terminar cada respuesta en `<workspace>/.harness/conversations/<id>.json`. Así no se pierden al cerrar la pestaña ni al reiniciar el servidor.
@@ -141,7 +164,7 @@ Tres niveles, de más rápido a más realista:
 
 Los E2E arrancan dos servidores (ver `playwright.config.ts`): un **modelo falso** compatible con OpenAI (`e2e/mock-llm.ts`), que responde según una etiqueta en tu mensaje (`[crear-aprobado]`, `[error]`...) y que solo devuelve textos constantes, y el **harness real** apuntando a él, con el workspace en `e2e/.workspace/`. Así se prueba todo el recorrido sin red, sin claves y sin gastar tokens.
 
-La primera vez en tu máquina instala el navegador con `npx playwright install chromium`.
+La primera vez en tu máquina instala el navegador con `npx playwright install chromium`. Si ya tienes un Chromium instalado y no puedes descargar otro, indícalo con `PW_CHROMIUM_PATH=/ruta/a/chrome`.
 
 **CI**: `.github/workflows/ci.yml` ejecuta typecheck, tests, build y E2E en cada PR y en cada push a `main`. Si un E2E falla, el informe de Playwright (capturas y trazas) queda como *artifact* de la ejecución en la pestaña *Actions* de GitHub. Para abrir una traza: `npx playwright show-trace trace.zip`.
 
@@ -170,6 +193,7 @@ src/
 │   └── read-file · list-files · search-files · edit-file · write-file · bash
 ├── permissions/            Quién decide si una acción se ejecuta
 ├── observability/          Transcript JSONL de cada sesión + tokens y coste
+├── qa/                     Agente de QA: diagnose, informe y política de solo lectura
 ├── persistence/            Conversaciones guardadas en disco y cómo redibujarlas
 ├── prompts/                System prompt + memoria del proyecto (AGENTS.md)
 └── ui/terminal.ts          Cómo se pinta todo en la terminal
@@ -178,6 +202,7 @@ web/src/                    La UI en React (Vite)
 └── components/             Header, Composer, ChatItemView
 tests/                      Tests unitarios y de integración (sin red ni tokens)
 e2e/                        Tests E2E con Playwright + modelo falso (mock-llm.ts)
+examples/tienda-demo/       Proyecto con un bug sembrado para demos y E2E
 .github/workflows/ci.yml    Integración continua
 ```
 

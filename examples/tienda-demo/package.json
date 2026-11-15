@@ -1,0 +1,8 @@
+{
+  "name": "tienda-demo",
+  "private": true,
+  "description": "Proyecto de demo con un bug sembrado para probar `harness diagnose`.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
