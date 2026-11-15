@@ -5,7 +5,6 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { MOCK_LLM_PORT } from "../playwright.config.js";
@@ -13,7 +12,8 @@ import { MOCK_LLM_PORT } from "../playwright.config.js";
 function runDiagnose(cwd: string, testCommand: string, out?: string) {
   const args = ["--import", "tsx", "src/cli.ts", "diagnose", "--cwd", cwd, "--test", testCommand];
   if (out) args.push("--out", out);
-  return spawnSync("node", args, {
+  // process.execPath = ruta absoluta del Node actual (no se busca "node" en el PATH).
+  return spawnSync(process.execPath, args, {
     encoding: "utf8",
     timeout: 60_000,
     env: {
@@ -28,7 +28,11 @@ function runDiagnose(cwd: string, testCommand: string, out?: string) {
 }
 
 test("diagnostica el bug sembrado en tienda-demo y guarda el informe", () => {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "diag-")), "informe.md");
+  // Carpeta propia del proyecto (ignorada por git), no el /tmp compartido.
+  const dir = path.resolve("test-results", "diagnose-cli");
+  fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, "informe.md");
+  fs.rmSync(out, { force: true });
 
   const result = runDiagnose("examples/tienda-demo", "npm test", out);
 

@@ -52,9 +52,18 @@ export interface ParsedDiagnosis {
   section: string;
 }
 
+/**
+ * Valor de un campo "**Nombre:** valor". Se busca línea a línea con
+ * startsWith en vez de con una regex: más simple y sin riesgo de
+ * backtracking con textos largos que vienen del modelo.
+ */
 function field(report: string, name: string): string | null {
-  const match = report.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*(.+)`, "i"));
-  return match ? match[1]!.trim() : null;
+  const prefix = `**${name.toLowerCase()}:**`;
+  for (const line of report.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.toLowerCase().startsWith(prefix)) return trimmed.slice(prefix.length).trim();
+  }
+  return null;
 }
 
 /** Lee el informe del modelo. Tolerante: los modelos no siempre siguen el formato al pie de la letra. */
