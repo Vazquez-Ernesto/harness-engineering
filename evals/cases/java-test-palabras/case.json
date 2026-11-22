@@ -1,0 +1,7 @@
+{
+  "id": "java-test-palabras",
+  "description": "contarPalabras es correcto; el test afirma que \"hola mundo\" tiene 3 palabras.",
+  "testCommand": "mvn -B -q test",
+  "expectedOutput": "expected: <3> but was: <2>",
+  "expected": { "kind": "test incorrecto", "files": ["src/test/java/com/ejemplo/TextoTest.java"] }
+}

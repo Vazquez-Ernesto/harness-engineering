@@ -4,6 +4,8 @@
  * Todo lo que "afina" el comportamiento del agente vive aquí, para que puedas
  * experimentar cambiando una variable de entorno en vez de tocar código.
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { PROVIDERS, resolveProvider, type ProviderId } from "./model/providers.js";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -28,10 +30,17 @@ export interface HarnessConfig {
  * de serie). Las variables ya definidas en la terminal tienen prioridad.
  */
 export function loadDotEnv(): void {
-  try {
-    process.loadEnvFile();
-  } catch {
-    // No hay .env: no pasa nada, se usan las variables de la terminal.
+  // 1) .env de la carpeta actual (tu proyecto), 2) .env de la carpeta del harness.
+  // El segundo permite usar el comando `harness` desde cualquier carpeta con
+  // tus claves guardadas en un solo sitio. loadEnvFile no pisa lo ya definido,
+  // así que manda el primero que defina cada variable (y la terminal antes que ambos).
+  const harnessRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  for (const file of [path.resolve(".env"), path.join(harnessRoot, ".env")]) {
+    try {
+      process.loadEnvFile(file);
+    } catch {
+      // No existe ese .env: no pasa nada.
+    }
   }
 }
 

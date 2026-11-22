@@ -99,8 +99,53 @@ npm run diagnose -- --cwd ../mi-proyecto --test "npm test" --out informe.md
 - **Solo lectura:** puede leer archivos y re-ejecutar *exactamente* tu comando de tests (por ejemplo, para comprobar si es flaky). Escribir o ejecutar cualquier otra cosa se rechaza, así que es seguro en CI.
 - **Código de salida:** `0` los tests pasan, `1` fallan y hay diagnóstico, `2` no se pudo diagnosticar.
 - **Pruébalo:** `examples/tienda-demo` tiene un bug sembrado: `npm run diagnose -- --cwd examples/tienda-demo --test "npm test"`.
-- **Mídelo:** `npm run evals` ejecuta 7 casos con fallos sembrados de los cuatro tipos y te da el % de acierto de tu modelo. Ver [evals/README.md](evals/README.md).
+- **Mídelo:** `npm run evals` ejecuta 10 casos (JavaScript y Java) con fallos sembrados de los cuatro tipos y te da el % de acierto de tu modelo. Ver [evals/README.md](evals/README.md).
 - **En cada PR:** la GitHub Action comenta el diagnóstico cuando los tests fallan. Ver [docs/github-action.md](docs/github-action.md).
+
+### Java y JUnit (Maven, Gradle)
+
+Funciona con cualquier comando de tests: `mvn -B -q test`, `gradle test`, `./mvnw test`…
+Además, si la ejecución genera **reportes JUnit XML** (Maven y Gradle siempre lo hacen, en
+`target/surefire-reports/` y `build/test-results/`), el agente los recibe resumidos: qué test
+falló, con qué mensaje y en qué línea de **tu** código (sin los frames de JUnit ni del JDK).
+Es más preciso y gasta menos tokens que leer la salida de Maven. Jest, Vitest, pytest y
+Playwright también pueden generar JUnit XML con una opción, y se aprovechan igual.
+
+Requisitos para Java: JDK 17+ y Maven (o Gradle) en el `PATH` (`mvn -v` debe funcionar).
+
+## Windows (PowerShell)
+
+En Windows, los comandos que ejecuta el harness (tus tests y la herramienta `bash` del agente)
+corren con **PowerShell**, y el agente lo sabe, así que escribe los comandos en esa sintaxis.
+
+Funciona igual en Windows PowerShell 5.1 y en PowerShell 7. Dos reglas para no tropezar:
+- Separa comandos con `;`: `&&` no existe en PowerShell 5.1.
+- Usa `node --import tsx src/cli.ts …` en lugar de `npm run … -- …`: el atajo `npm.ps1` se come el `--` y los argumentos no llegan.
+
+**Una sola vez:**
+
+```powershell
+git clone https://github.com/Vazquez-Ernesto/harness-engineering.git
+cd harness-engineering
+npm install
+Copy-Item .env.example .env
+notepad .env   # pon OLLAMA_API_KEY=... y HARNESS_PROVIDER=ollama
+```
+
+**Actualizar y medir (evals):**
+
+```powershell
+git checkout main; git pull; npm install
+node --import tsx src/cli.ts evals --repeat 3
+```
+
+**Diagnosticar un proyecto tuyo:**
+
+```powershell
+node --import tsx src/cli.ts diagnose --cwd C:\ruta\a\mi-proyecto --test "mvn -B -q test"
+```
+
+**Comando `harness` desde cualquier carpeta** (opcional): `npm run build` y luego `npm link`, una vez, en la carpeta del harness. Después, desde la carpeta de cualquier proyecto: `harness diagnose --cwd . --test "mvn -B -q test"`. Las claves se leen del `.env` del proyecto y, si no está ahí, del `.env` de la carpeta del harness.
 
 ## Historial y memoria
 

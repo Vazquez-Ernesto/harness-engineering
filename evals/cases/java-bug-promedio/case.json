@@ -1,0 +1,7 @@
+{
+  "id": "java-bug-promedio",
+  "description": "promedio() divide dos int antes de convertir a double: pierde los decimales (1 y 2 dan 1.0 en vez de 1.5).",
+  "testCommand": "mvn -B -q test",
+  "expectedOutput": "expected: <1.5> but was: <1.0>",
+  "expected": { "kind": "bug en el código", "files": ["src/main/java/com/ejemplo/Estadisticas.java"] }
+}

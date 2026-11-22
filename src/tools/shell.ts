@@ -45,10 +45,33 @@ export function safeEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv
   return copy;
 }
 
+/** Nombre del shell que se usa en esta plataforma (también se le dice al modelo). */
+export function shellName(platform: NodeJS.Platform = process.platform): "PowerShell" | "bash" {
+  return platform === "win32" ? "PowerShell" : "bash";
+}
+
+/**
+ * Cómo lanzar un comando en cada sistema:
+ *   - Linux/macOS: bash -c "<comando>"
+ *   - Windows: PowerShell (siempre está instalado; bash normalmente no).
+ *     -ExecutionPolicy Bypass solo para este proceso, para que funcionen los
+ *     atajos .ps1 de npm (npm.ps1, npx.ps1) aunque la política del sistema los bloquee.
+ */
+export function shellInvocation(command: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[] } {
+  if (platform === "win32") {
+    return {
+      file: "powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+    };
+  }
+  return { file: "bash", args: ["-c", command] };
+}
+
 export function runShell(command: string, options: ShellOptions): Promise<ShellResult> {
   const started = Date.now();
+  const { file, args } = shellInvocation(command);
   return new Promise((resolve) => {
-    const child = spawn("bash", ["-c", command], {
+    const child = spawn(file, args, {
       cwd: options.cwd,
       env: safeEnv(),
       signal: options.signal,

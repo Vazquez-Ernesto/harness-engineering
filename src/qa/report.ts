@@ -14,18 +14,37 @@ export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
 
 /** Tope de salida de tests que se le pasa al modelo (los logs de CI pueden ser enormes). */
 const MAX_OUTPUT_CHARS = 20_000;
+/** Con reporte JUnit, la salida de consola pasa a ser secundaria: se recorta más. */
+const MAX_OUTPUT_CHARS_WITH_JUNIT = 6_000;
 
-export function buildDiagnosePrompt(testCommand: string, exitCode: number | null, output: string): string {
+/**
+ * @param junitSummary Resumen de los reportes JUnit XML generados por esta
+ *   ejecución (Maven, Gradle...), si los hay. Es la fuente más fiable.
+ */
+export function buildDiagnosePrompt(
+  testCommand: string,
+  exitCode: number | null,
+  output: string,
+  junitSummary?: string | null,
+): string {
+  const junit = junitSummary
+    ? `<junit_report>
+${junitSummary}
+</junit_report>
+
+`
+    : "";
+  const outputLimit = junitSummary ? MAX_OUTPUT_CHARS_WITH_JUNIT : MAX_OUTPUT_CHARS;
   return `Los tests de este proyecto fallan. Tu trabajo es diagnosticar por qué, SIN modificar ningún archivo.
 
 Comando: \`${testCommand}\` (código de salida: ${exitCode ?? "terminado por señal"})
 
-<test_output>
-${truncateMiddle(output, MAX_OUTPUT_CHARS)}
+${junit}<test_output>
+${truncateMiddle(output, outputLimit)}
 </test_output>
 
 Cómo trabajar:
-1. Identifica qué tests fallan y con qué error.
+1. Identifica qué tests fallan y con qué error.${junitSummary ? " Usa <junit_report> como fuente principal: dice qué test falló, el mensaje y en qué línea." : ""}
 2. Lee el test y el código que prueba. No adivines el contenido de un archivo: léelo.
 3. Decide el tipo de fallo:
    - "bug en el código": el código hace algo mal y el test lo detecta bien.
