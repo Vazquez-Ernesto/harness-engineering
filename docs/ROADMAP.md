@@ -56,6 +56,13 @@ Decisión de producto: **agente de QA, local y en CI** (ver [PRODUCTO.md](PRODUC
 - [ ] Medir con modelos reales de Ollama y subir los resultados
 - [ ] Más casos sacados de fallos reales
 
+## Fase 0.10 — GitHub Action ✅
+
+- [x] `action.yml` reutilizable: diagnostica, comenta en el PR (un solo comentario que se actualiza), outputs y resumen del job
+- [x] Los comandos que lanza el harness nunca reciben API keys ni `GITHUB_TOKEN`
+- [x] Job de CI que usa la Action real contra el modelo falso
+- [ ] Publicar en GitHub Marketplace con versiones (tags `v1`)
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

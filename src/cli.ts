@@ -76,6 +76,11 @@ async function main(): Promise<void> {
     process.exitCode = await runDiagnoseCli(process.argv.slice(3));
     return;
   }
+  if (process.argv[2] === "ci") {
+    const { runAction } = await import("./ci/action.js");
+    process.exitCode = await runAction();
+    return;
+  }
   if (process.argv[2] === "evals") {
     const { runEvalsCli } = await import("./evals/cli.js");
     process.exitCode = await runEvalsCli(process.argv.slice(3));

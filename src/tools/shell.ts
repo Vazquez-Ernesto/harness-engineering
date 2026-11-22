@@ -20,12 +20,37 @@ export interface ShellOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * Secretos del propio harness que NUNCA se pasan a los comandos que ejecuta.
+ *
+ * Los comandos pueden ser código ajeno: los tests de un PR, o algo que pidió
+ * el modelo. Si vieran estas variables, un PR malicioso podría robar tu API
+ * key o el token de GitHub de la CI con un simple `console.log(process.env)`.
+ */
+export const SECRET_ENV_VARS = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "GEMINI_API_KEY",
+  "OPENROUTER_API_KEY",
+  "OLLAMA_API_KEY",
+  "GITHUB_TOKEN",
+  "GH_TOKEN",
+  "HARNESS_GITHUB_TOKEN",
+] as const;
+
+/** Copia del entorno sin los secretos del harness. */
+export function safeEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const copy = { ...env };
+  for (const name of SECRET_ENV_VARS) delete copy[name];
+  return copy;
+}
+
 export function runShell(command: string, options: ShellOptions): Promise<ShellResult> {
   const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn("bash", ["-c", command], {
       cwd: options.cwd,
-      env: process.env,
+      env: safeEnv(),
       signal: options.signal,
       timeout: options.timeoutMs,
     });

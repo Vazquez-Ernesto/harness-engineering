@@ -1,0 +1,80 @@
+name: "harness · diagnóstico de tests"
+description: "Ejecuta tus tests y, si fallan, un agente de IA diagnostica la causa en solo lectura y lo comenta en el PR."
+author: "Vazquez-Ernesto"
+branding:
+  icon: "search"
+  color: "green"
+
+inputs:
+  test-command:
+    description: "Comando que ejecuta los tests, p. ej. \"npm test\"."
+    required: true
+  working-directory:
+    description: "Carpeta del proyecto, relativa a la raíz del repositorio."
+    required: false
+    default: "."
+  provider:
+    description: "Proveedor del modelo: ollama, gemini, openrouter o anthropic."
+    required: false
+    default: "ollama"
+  model:
+    description: "Modelo concreto. Vacío = el modelo por defecto del proveedor."
+    required: false
+    default: ""
+  api-key:
+    description: "API key del proveedor. Pásala siempre desde un secret: secrets.OLLAMA_API_KEY."
+    required: false
+    default: ""
+  ollama-base-url:
+    description: "Solo Ollama: URL de un servidor propio (por defecto, Ollama Cloud si hay api-key)."
+    required: false
+    default: ""
+  comment:
+    description: "Comentar el diagnóstico en el PR (true/false)."
+    required: false
+    default: "true"
+  fail-on-test-failure:
+    description: "Hacer fallar el job si los tests fallan (true/false)."
+    required: false
+    default: "true"
+  github-token:
+    description: "Token para comentar en el PR. Necesita el permiso pull-requests: write."
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: "passed, diagnosed o no_report."
+    value: ${{ steps.diagnose.outputs.status }}
+  kind:
+    description: "Tipo de fallo: bug en el código, test incorrecto, flaky o entorno."
+    value: ${{ steps.diagnose.outputs.kind }}
+  confidence:
+    description: "Confianza del diagnóstico: alta, media o baja."
+    value: ${{ steps.diagnose.outputs.confidence }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Instalar harness
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+
+    # Los inputs llegan como variables de entorno y nunca se interpolan dentro
+    # del script: así un valor con comillas o `$(...)` no puede inyectar comandos.
+    # Las claves no llegan a los tests: el harness las quita al ejecutar comandos.
+    - name: Diagnosticar
+      id: diagnose
+      shell: bash
+      env:
+        HARNESS_TEST_COMMAND: ${{ inputs.test-command }}
+        HARNESS_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        HARNESS_PROVIDER: ${{ inputs.provider }}
+        HARNESS_MODEL: ${{ inputs.model }}
+        HARNESS_API_KEY: ${{ inputs.api-key }}
+        OLLAMA_BASE_URL: ${{ inputs.ollama-base-url }}
+        HARNESS_COMMENT: ${{ inputs.comment }}
+        HARNESS_FAIL_ON_TEST_FAILURE: ${{ inputs.fail-on-test-failure }}
+        HARNESS_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node --import tsx "$GITHUB_ACTION_PATH/src/cli.ts" ci

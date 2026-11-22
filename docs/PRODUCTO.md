@@ -22,7 +22,7 @@ experiencia: tests flaky, fallos de entorno, tests desactualizados, bugs reales.
 |---|---|---|
 | 1. Función estrella | `harness diagnose`: corre los tests y, si fallan, investiga en solo lectura y entrega un informe | ✅ |
 | 2. Evals | Repos con bugs sembrados de cada tipo; % de diagnósticos correctos, pasos y coste por modelo | ✅ Framework y 7 casos. Falta medir con modelos reales |
-| 3. CI | GitHub Action que comenta el diagnóstico en el PR cuando los tests fallan | |
+| 3. CI | GitHub Action que comenta el diagnóstico en el PR cuando los tests fallan | ✅ Ver [github-action.md](github-action.md) |
 | 4. Flaky | Re-ejecución, clasificación e historial de tests inestables | |
 | 5. Comercial | Paquete instalable, licencias, landing, precios, documentación | |
 

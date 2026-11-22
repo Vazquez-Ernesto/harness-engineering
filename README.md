@@ -100,6 +100,7 @@ npm run diagnose -- --cwd ../mi-proyecto --test "npm test" --out informe.md
 - **Código de salida:** `0` los tests pasan, `1` fallan y hay diagnóstico, `2` no se pudo diagnosticar.
 - **Pruébalo:** `examples/tienda-demo` tiene un bug sembrado: `npm run diagnose -- --cwd examples/tienda-demo --test "npm test"`.
 - **Mídelo:** `npm run evals` ejecuta 7 casos con fallos sembrados de los cuatro tipos y te da el % de acierto de tu modelo. Ver [evals/README.md](evals/README.md).
+- **En cada PR:** la GitHub Action comenta el diagnóstico cuando los tests fallan. Ver [docs/github-action.md](docs/github-action.md).
 
 ## Historial y memoria
 
@@ -196,6 +197,7 @@ src/
 ├── observability/          Transcript JSONL de cada sesión + tokens y coste
 ├── qa/                     Agente de QA: diagnose, informe y política de solo lectura
 ├── evals/                  Runner de evals: casos, puntuación e informe
+├── ci/                     GitHub Action: comentario en el PR, outputs y resumen
 ├── persistence/            Conversaciones guardadas en disco y cómo redibujarlas
 ├── prompts/                System prompt + memoria del proyecto (AGENTS.md)
 └── ui/terminal.ts          Cómo se pinta todo en la terminal
@@ -207,6 +209,7 @@ e2e/                        Tests E2E con Playwright + modelo falso (mock-llm.ts
 examples/tienda-demo/       Proyecto con un bug sembrado para demos y E2E
 evals/                      Casos de evaluación y resultados por modelo
 .github/workflows/ci.yml    Integración continua
+action.yml                  Definición de la GitHub Action
 ```
 
 Cada sesión queda registrada en `.harness/sessions/*.jsonl` dentro del proyecto sobre el que trabaja el agente: qué se pidió, qué respondió el modelo, qué herramientas usó, qué se aprobó y cuántos tokens costó.
@@ -215,5 +218,6 @@ Cada sesión queda registrada en `.harness/sessions/*.jsonl` dentro del proyecto
 
 - Las herramientas de archivos **no pueden salir del workspace** (se bloquean `../`, rutas absolutas y symlinks hacia fuera).
 - `bash` **no está aislado**: corre con tus permisos de usuario. La protección es que te pregunta antes de cada comando. Aislarlo en un contenedor está en el roadmap.
+- Ningún comando que ejecuta el harness (ni `bash` ni los tests) ve tus API keys ni el `GITHUB_TOKEN`: se quitan del entorno.
 - La UI web solo escucha en `127.0.0.1` y rechaza conexiones WebSocket de otros orígenes: sin eso, cualquier web que visitaras podría pedirle al agente que ejecute comandos (*Cross-Site WebSocket Hijacking*).
 - Nunca subas tu `.env` ni pegues tus API keys en chats, issues o capturas (`.env` ya está en `.gitignore`).
