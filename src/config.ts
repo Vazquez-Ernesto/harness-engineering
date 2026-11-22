@@ -49,7 +49,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HarnessConfig 
   const provider = resolveProvider(env);
   return {
     provider,
-    model: env.HARNESS_MODEL ?? PROVIDERS[provider].defaultModel,
+    // "||" y no "??": un input vacío de GitHub Actions llega como "" y debe valer como "sin definir".
+    model: env.HARNESS_MODEL || PROVIDERS[provider].defaultModel,
     // Con streaming podemos dar margen amplio sin riesgo de timeouts HTTP.
     maxTokens: 64_000,
     effort,

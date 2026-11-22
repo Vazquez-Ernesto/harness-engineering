@@ -101,7 +101,7 @@ export function createModelClient(
         provider,
         model,
         // Con clave -> Ollama Cloud. Sin clave -> tu Ollama local.
-        baseURL: env.OLLAMA_BASE_URL ?? (env.OLLAMA_API_KEY ? "https://ollama.com/v1" : "http://localhost:11434/v1"),
+        baseURL: env.OLLAMA_BASE_URL || (env.OLLAMA_API_KEY ? "https://ollama.com/v1" : "http://localhost:11434/v1"),
         apiKey: env.OLLAMA_API_KEY,
         log,
       });
