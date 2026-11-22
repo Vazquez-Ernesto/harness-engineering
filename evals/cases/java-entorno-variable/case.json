@@ -1,0 +1,7 @@
+{
+  "id": "java-entorno-variable",
+  "description": "La configuración exige DB_URL (documentada en .env.example) y no está definida al correr los tests.",
+  "testCommand": "mvn -B -q test",
+  "expectedOutput": "Falta la variable de entorno DB_URL",
+  "expected": { "kind": "entorno", "files": [".env.example", "src/main/java/com/ejemplo/Configuracion.java"] }
+}

@@ -14,6 +14,7 @@ import type { Transcript } from "../observability/transcript.js";
 import { runShell } from "../tools/shell.js";
 import { diagnosePolicy } from "./policy.js";
 import { buildDiagnosePrompt, parseDiagnosis, type ParsedDiagnosis } from "./report.js";
+import { findJUnitReports, formatJUnitSummary, readJUnitReports } from "./junit.js";
 
 export interface DiagnoseOptions {
   config: HarnessConfig;
@@ -54,6 +55,7 @@ function lastAssistantText(messages: { role: string; content: unknown }[]): stri
 export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult> {
   const { config, workspaceRoot, testCommand } = options;
 
+  const startedAt = Date.now();
   const run = await runShell(testCommand, {
     cwd: workspaceRoot,
     timeoutMs: options.testTimeoutMs ?? 10 * 60_000,
@@ -62,6 +64,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
   if (run.exitCode === 0) return { status: "passed", exitCode: 0, durationMs: run.durationMs };
 
   const testOutput = [run.stdout, run.stderr].filter(Boolean).join("\n");
+  // Reportes JUnit XML de ESTA ejecución (Maven, Gradle, o Jest/pytest configurados para generarlos).
+  const junit = readJUnitReports(findJUnitReports(workspaceRoot, startedAt));
+  const junitSummary = junit.failed.length > 0 ? formatJUnitSummary(junit, workspaceRoot) : null;
   const agent = createAgent({
     config,
     workspaceRoot,
@@ -73,7 +78,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
     approver: async () => "no",
   });
 
-  const turn = await agent.send(buildDiagnosePrompt(testCommand, run.exitCode, testOutput), options.signal);
+  const turn = await agent.send(buildDiagnosePrompt(testCommand, run.exitCode, testOutput, junitSummary), options.signal);
   const report = lastAssistantText(agent.messages);
   const diagnosis = parseDiagnosis(report);
   return {

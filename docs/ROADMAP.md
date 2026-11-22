@@ -63,6 +63,13 @@ Decisión de producto: **agente de QA, local y en CI** (ver [PRODUCTO.md](PRODUC
 - [x] Job de CI que usa la Action real contra el modelo falso
 - [ ] Publicar en GitHub Marketplace con versiones (tags `v1`)
 
+## Fase 0.11 — Java/JUnit y Windows ✅
+
+- [x] Lectura de reportes JUnit XML (Maven, Gradle, y Jest/pytest/Playwright si los generan): el agente recibe el fallo exacto con la línea de tu código
+- [x] 3 casos de eval en Java con Maven + JUnit 5, comprobados en la CI
+- [x] Windows: los comandos corren con PowerShell; claves también desde el `.env` del harness para usarlo desde cualquier carpeta
+- [x] Dependencias con vulnerabilidades conocidas actualizadas (`ws`)
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

@@ -9,12 +9,26 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { CASE_FILE, loadCases, prepareWorkspace } from "../src/evals/cases.js";
 import { runShell } from "../src/tools/shell.js";
 
 const CASES_DIR = path.resolve("evals/cases");
 const cases = loadCases(CASES_DIR);
+
+/**
+ * Los casos Java necesitan Maven (y la primera vez, internet para bajar JUnit).
+ * En la CI se exige con HARNESS_REQUIRE_JAVA=1: allí NO se pueden saltar.
+ * En una máquina sin Maven se saltan avisando, para no bloquear a quien solo toca TypeScript.
+ */
+const hasMaven = spawnSync("mvn", ["-v"], { shell: process.platform === "win32" }).status === 0;
+if (process.env.HARNESS_REQUIRE_JAVA === "1" && !hasMaven) {
+  throw new Error("HARNESS_REQUIRE_JAVA=1 pero Maven no está instalado: los casos Java no se pueden comprobar.");
+}
+const needsMaven = (testCommand: string) => testCommand.startsWith("mvn ");
+/** Maven tarda más (arranque de la JVM y, la primera vez, descargas). */
+const timeoutFor = (testCommand: string) => (needsMaven(testCommand) ? 300_000 : 30_000);
 
 /** Copia fuera del repo, como la vería alguien que clona solo ese proyecto. */
 function freshCopy(id: string): string {
@@ -25,7 +39,7 @@ function freshCopy(id: string): string {
 function sourceFiles(dir: string): string[] {
   return fs
     .readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((f) => !f.endsWith(CASE_FILE) && fs.statSync(path.join(dir, f)).isFile());
+    .filter((f) => !f.endsWith(CASE_FILE) && !f.split(path.sep).includes("target") && fs.statSync(path.join(dir, f)).isFile());
 }
 
 describe("casos de evals", () => {
@@ -54,11 +68,18 @@ describe("casos de evals", () => {
       expect(fs.existsSync(path.join(freshCopy(id), CASE_FILE))).toBe(false);
     });
 
-    it("los tests fallan, y por el motivo sembrado", async () => {
-      const run = await runShell(evalCase.testCommand, { cwd: freshCopy(id), timeoutMs: 30_000 });
-      expect(run.exitCode).not.toBe(0);
-      expect(run.stdout + run.stderr).toContain(evalCase.expectedOutput);
-    });
+    const skip = needsMaven(evalCase.testCommand) && !hasMaven;
+    const timeout = timeoutFor(evalCase.testCommand);
+
+    it.skipIf(skip)(
+      "los tests fallan, y por el motivo sembrado",
+      async () => {
+        const run = await runShell(evalCase.testCommand, { cwd: freshCopy(id), timeoutMs: timeout });
+        expect(run.exitCode).not.toBe(0);
+        expect(run.stdout + run.stderr).toContain(evalCase.expectedOutput);
+      },
+      timeout,
+    );
 
     if (evalCase.expected.kind === "flaky") {
       it("es flaky de verdad: al repetir, pasa", async () => {

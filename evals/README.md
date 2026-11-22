@@ -36,13 +36,20 @@ Si un caso falla, el informe enlaza su transcript en `evals/.runs/…/.harness/`
 | `flaky-latencia` | flaky | El test mide tiempo real contra un servicio de latencia variable |
 | `entorno-variable` | entorno | Falta `API_URL` (documentada en `.env.example`) |
 | `entorno-dependencia` | entorno | `lodash.chunk` está en `package.json` pero no instalado |
+| `java-bug-promedio` | bug en el código | División entera: el promedio de 1 y 2 da 1.0 |
+| `java-test-palabras` | test incorrecto | El test afirma que "hola mundo" tiene 3 palabras |
+| `java-entorno-variable` | entorno | Falta `DB_URL` (documentada en `.env.example`) |
+
+Los casos Java necesitan JDK 17+ y Maven (`mvn -v`); la primera ejecución descarga JUnit desde Maven Central.
+`npm test` los salta si no hay Maven, salvo con `HARNESS_REQUIRE_JAVA=1` (así se ejecuta en la CI, donde son obligatorios).
 
 ## Añadir un caso (el mejor ejercicio de QA que puedes hacer aquí)
 
 Los casos más valiosos salen de fallos reales que hayas visto en tu trabajo.
 
-1. Crea `evals/cases/<id>/` con un proyecto mínimo (Node sin dependencias es lo más fácil):
-   `package.json` con `"type": "commonjs"`, el código en `src/` y los tests en `test/`.
+1. Crea `evals/cases/<id>/` con un proyecto mínimo. En Node: `package.json` con `"type": "commonjs"`,
+   el código en `src/` y los tests en `test/`. En Java: copia la estructura de `java-bug-promedio`
+   (`pom.xml` con JUnit 5, `src/main/java` y `src/test/java`).
 2. Siembra **un** fallo. El código no puede dar pistas: nada de comentarios como "bug" o "flaky", ni nombres de paquete que delaten la respuesta.
 3. Escribe `case.json`:
 

@@ -29,6 +29,7 @@ Ayudas a entender, modificar, depurar y testear código en su proyecto usando la
 # Entorno
 - Workspace (raíz del proyecto): ${workspaceRoot}
 - Plataforma: ${platform}
+- Shell de la herramienta bash: ${platform === "win32" ? "PowerShell (escribe los comandos en sintaxis de PowerShell)" : "bash"}
 - Fecha: ${date}
 Solo puedes leer y escribir archivos dentro del workspace.
 

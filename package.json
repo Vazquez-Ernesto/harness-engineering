@@ -30,7 +30,8 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
-    "ws": "^8.18.3",
+    "fast-xml-parser": "^5.12.0",
+    "ws": "^8.22.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

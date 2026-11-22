@@ -6,7 +6,11 @@ import { displayPath, resolveInWorkspace } from "./workspace.js";
 
 const MAX_ENTRIES = 500;
 /** Carpetas que casi nunca aportan y llenarían el contexto. */
-export const IGNORED_DIRS = new Set([".git", "node_modules", "dist", "build", ".harness", "coverage", "target"]);
+export const IGNORED_DIRS = new Set([
+  ".git", "node_modules", "dist", "build", ".harness", "coverage",
+  // Java (Maven/Gradle/IntelliJ) y Python
+  "target", ".gradle", ".idea", ".venv", "__pycache__",
+]);
 
 export const listFilesTool = defineTool({
   name: "list_files",
