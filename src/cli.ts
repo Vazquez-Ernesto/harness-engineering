@@ -14,6 +14,7 @@
  *   npm run dev -- --resume             -> continúa la última conversación
  *   npm run dev -- --resume <id>        -> continúa una conversación concreta (ver /history)
  *   npm run dev -- diagnose --test "npm test"   -> diagnostica tests en rojo (ver src/qa/)
+ *   npm run dev -- evals                        -> mide el diagnóstico con casos sembrados (ver evals/)
  */
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -73,6 +74,11 @@ async function main(): Promise<void> {
   if (process.argv[2] === "diagnose") {
     const { runDiagnoseCli } = await import("./qa/cli-diagnose.js");
     process.exitCode = await runDiagnoseCli(process.argv.slice(3));
+    return;
+  }
+  if (process.argv[2] === "evals") {
+    const { runEvalsCli } = await import("./evals/cli.js");
+    process.exitCode = await runEvalsCli(process.argv.slice(3));
     return;
   }
   const args = parseArgs(process.argv.slice(2));

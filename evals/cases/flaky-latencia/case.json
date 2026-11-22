@@ -1,0 +1,13 @@
+{
+  "id": "flaky-latencia",
+  "description": "El test exige que un servicio de latencia variable responda en menos de 100 ms: falla una ejecución y pasa la siguiente.",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "flaky",
+    "files": [
+      "test/servicio.test.js",
+      "src/servicio.js"
+    ]
+  },
+  "expectedOutput": "tardó"
+}

@@ -7,3 +7,5 @@ dist/
 e2e/.workspace/
 playwright-report/
 test-results/
+# Copias de trabajo de las evals (los resultados en evals/results/ sí se versionan)
+evals/.runs/

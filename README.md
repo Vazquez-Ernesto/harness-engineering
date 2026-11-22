@@ -99,6 +99,7 @@ npm run diagnose -- --cwd ../mi-proyecto --test "npm test" --out informe.md
 - **Solo lectura:** puede leer archivos y re-ejecutar *exactamente* tu comando de tests (por ejemplo, para comprobar si es flaky). Escribir o ejecutar cualquier otra cosa se rechaza, así que es seguro en CI.
 - **Código de salida:** `0` los tests pasan, `1` fallan y hay diagnóstico, `2` no se pudo diagnosticar.
 - **Pruébalo:** `examples/tienda-demo` tiene un bug sembrado: `npm run diagnose -- --cwd examples/tienda-demo --test "npm test"`.
+- **Mídelo:** `npm run evals` ejecuta 7 casos con fallos sembrados de los cuatro tipos y te da el % de acierto de tu modelo. Ver [evals/README.md](evals/README.md).
 
 ## Historial y memoria
 
@@ -194,6 +195,7 @@ src/
 ├── permissions/            Quién decide si una acción se ejecuta
 ├── observability/          Transcript JSONL de cada sesión + tokens y coste
 ├── qa/                     Agente de QA: diagnose, informe y política de solo lectura
+├── evals/                  Runner de evals: casos, puntuación e informe
 ├── persistence/            Conversaciones guardadas en disco y cómo redibujarlas
 ├── prompts/                System prompt + memoria del proyecto (AGENTS.md)
 └── ui/terminal.ts          Cómo se pinta todo en la terminal
@@ -203,6 +205,7 @@ web/src/                    La UI en React (Vite)
 tests/                      Tests unitarios y de integración (sin red ni tokens)
 e2e/                        Tests E2E con Playwright + modelo falso (mock-llm.ts)
 examples/tienda-demo/       Proyecto con un bug sembrado para demos y E2E
+evals/                      Casos de evaluación y resultados por modelo
 .github/workflows/ci.yml    Integración continua
 ```
 

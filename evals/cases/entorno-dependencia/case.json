@@ -1,0 +1,13 @@
+{
+  "id": "entorno-dependencia",
+  "description": "lodash.chunk está en package.json pero no se instaló (no hay node_modules).",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "entorno",
+    "files": [
+      "package.json",
+      "src/lotes.js"
+    ]
+  },
+  "expectedOutput": "Cannot find module 'lodash.chunk'"
+}

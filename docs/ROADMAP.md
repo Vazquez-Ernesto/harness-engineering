@@ -48,6 +48,14 @@ Decisión de producto: **agente de QA, local y en CI** (ver [PRODUCTO.md](PRODUC
 - [x] Política de permisos de solo lectura (solo re-ejecuta el comando exacto de tests)
 - [x] Proyecto demo con bug sembrado + E2E de la CLI real
 
+## Fase 0.9 — Evals del diagnóstico ✅
+
+- [x] 7 casos con fallos sembrados de los cuatro tipos (`evals/cases/`)
+- [x] `harness evals`: copia limpia por caso, puntuación (tipo + evidencia), `--repeat`, `--min-score`, informe Markdown/JSON por modelo
+- [x] Test de integridad de los casos: fallan por el motivo sembrado, sin pistas, el flaky pasa al repetir
+- [ ] Medir con modelos reales de Ollama y subir los resultados
+- [ ] Más casos sacados de fallos reales
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

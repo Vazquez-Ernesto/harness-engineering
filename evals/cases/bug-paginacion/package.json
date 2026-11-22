@@ -1,0 +1,8 @@
+{
+  "name": "listados",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  }
+}
