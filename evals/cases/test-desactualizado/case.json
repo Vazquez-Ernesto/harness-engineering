@@ -1,0 +1,12 @@
+{
+  "id": "test-desactualizado",
+  "description": "En la v2.0 el campo `nombre` pasó a llamarse `nombreCompleto`; el test sigue usando el nombre viejo.",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "test incorrecto",
+    "files": [
+      "test/usuario.test.js"
+    ]
+  },
+  "expectedOutput": "AssertionError"
+}

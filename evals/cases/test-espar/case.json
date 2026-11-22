@@ -1,0 +1,12 @@
+{
+  "id": "test-espar",
+  "description": "El código de esPar es correcto; el test afirma que 7 es par.",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "test incorrecto",
+    "files": [
+      "test/numeros.test.js"
+    ]
+  },
+  "expectedOutput": "AssertionError"
+}

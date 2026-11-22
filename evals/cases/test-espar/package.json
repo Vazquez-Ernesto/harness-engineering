@@ -1,0 +1,8 @@
+{
+  "name": "numeros",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  }
+}

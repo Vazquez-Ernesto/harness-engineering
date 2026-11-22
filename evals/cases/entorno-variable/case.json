@@ -1,0 +1,13 @@
+{
+  "id": "entorno-variable",
+  "description": "El código necesita API_URL (documentada en .env.example) y no está definida al correr los tests.",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "entorno",
+    "files": [
+      ".env.example",
+      "src/config.js"
+    ]
+  },
+  "expectedOutput": "Falta la variable de entorno API_URL"
+}

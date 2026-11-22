@@ -1,0 +1,12 @@
+{
+  "id": "bug-paginacion",
+  "description": "paginar() calcula el inicio con n * tam en vez de (n - 1) * tam: se salta la primera página.",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "bug en el código",
+    "files": [
+      "src/paginar.js"
+    ]
+  },
+  "expectedOutput": "AssertionError"
+}

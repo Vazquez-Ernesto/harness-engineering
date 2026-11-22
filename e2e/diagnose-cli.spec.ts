@@ -1,5 +1,5 @@
 /**
- * E2E de la CLI de QA: ejecuta `harness diagnose` de verdad (proceso aparte)
+ * E2E de la CLI de QA: ejecuta `harness diagnose` y `harness evals` de verdad (proceso aparte)
  * sobre el proyecto demo con un bug sembrado, contra el modelo falso.
  * No usa el navegador: Playwright aquí solo es el runner.
  */
@@ -10,8 +10,14 @@ import { expect, test } from "@playwright/test";
 import { MOCK_LLM_PORT } from "../playwright.config.js";
 
 function runDiagnose(cwd: string, testCommand: string, out?: string) {
-  const args = ["--import", "tsx", "src/cli.ts", "diagnose", "--cwd", cwd, "--test", testCommand];
+  const args = ["diagnose", "--cwd", cwd, "--test", testCommand];
   if (out) args.push("--out", out);
+  return runCli(args);
+}
+
+/** Ejecuta la CLI real (src/cli.ts) contra el modelo falso. */
+function runCli(cliArgs: string[]) {
+  const args = ["--import", "tsx", "src/cli.ts", ...cliArgs];
   // process.execPath = ruta absoluta del Node actual (no se busca "node" en el PATH).
   return spawnSync(process.execPath, args, {
     encoding: "utf8",
@@ -48,4 +54,26 @@ test("si los tests pasan, sale con 0 sin llamar al modelo", () => {
   const result = runDiagnose("examples/tienda-demo", "node -e 'process.exit(0)'");
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toContain("Los tests pasan");
+});
+
+test("harness evals puntúa un caso y guarda el informe", () => {
+  const outDir = path.resolve("test-results", "evals-cli");
+  fs.rmSync(outDir, { recursive: true, force: true });
+
+  // El modelo falso siempre responde "bug en el código" en src/descuento.js: acierta este caso.
+  const result = runCli(["evals", "--case", "bug-descuento", "--out-dir", outDir]);
+
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("✓ bug-descuento #1");
+  expect(result.stdout).toContain("Acierto: 100 % (1/1)");
+  const [md] = fs.readdirSync(outDir).filter((f) => f.endsWith(".md"));
+  expect(fs.readFileSync(path.join(outDir, md!), "utf8")).toContain("| bug-descuento | bug en el código |");
+});
+
+test("harness evals sale con 1 si no llega al mínimo exigido", () => {
+  // Para test-espar el modelo falso se equivoca de tipo (dice bug, es test incorrecto).
+  const result = runCli(["evals", "--case", "test-espar", "--min-score", "0.5", "--out-dir", path.resolve("test-results", "evals-cli-min")]);
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stdout).toContain("✗ test-espar #1");
+  expect(result.stdout).toContain("Acierto: 0 % (0/1)");
 });

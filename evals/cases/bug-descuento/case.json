@@ -1,0 +1,12 @@
+{
+  "id": "bug-descuento",
+  "description": "El descuento trata el porcentaje (10) como una fracción (0.1).",
+  "testCommand": "node --test",
+  "expected": {
+    "kind": "bug en el código",
+    "files": [
+      "src/descuento.js"
+    ]
+  },
+  "expectedOutput": "AssertionError"
+}
