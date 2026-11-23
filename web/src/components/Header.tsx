@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ProviderId } from "../../../src/server/protocol";
 import type { ConnectionStatus, SessionInfo } from "../useAgent";
+import { BrandMark } from "./BrandMark";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface Props {
   session: SessionInfo | null;
@@ -41,9 +43,7 @@ export function Header({ session, connection, busy, onConfigure, onToggleSidebar
         ☰
       </button>
       <div className="brand">
-        <span className="logo" aria-hidden>
-          H
-        </span>
+        <BrandMark />
         <span>harness</span>
       </div>
 
@@ -84,6 +84,7 @@ export function Header({ session, connection, busy, onConfigure, onToggleSidebar
           </span>
         )}
         <span className={`status status-${connection}`}>{CONNECTION_LABEL[connection]}</span>
+        <ThemeToggle />
       </div>
     </header>
   );

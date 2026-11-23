@@ -1,45 +1,48 @@
+/* Dirección D de QAdvanced: verde = aprobado, ámbar = espera a una persona, resto neutro.
+   index.html fija data-theme antes de pintar; el modo oscuro redefine los mismos tokens. */
 :root {
-  --bg: #faf9f7;
-  --surface: #ffffff;
-  --surface-2: #f2f0ec;
-  --border: #e3e0da;
-  --text: #1f1e1c;
-  --muted: #6d6a65;
-  --accent: #c8642a;
+  --bg: #eef1ec;
+  --surface: #f8faf7;
+  --surface-2: #e4e9e5;
+  --border: #c8d0ca;
+  --text: #1e2522;
+  --muted: #4a5550;
+  --accent: #15803d;
   --accent-text: #ffffff;
-  --user-bg: #efe9e1;
-  --ok: #2f7d4f;
-  --danger: #b3352b;
-  --warn-bg: #fdf3e2;
-  --warn-text: #7a5410;
-  --risk-read: #5b7fb8;
-  --risk-write: #c8642a;
-  --risk-execute: #b3352b;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mark: #16a34a;
+  --user-bg: #dde5df;
+  --ok: #15803d;
+  --danger: #b42318;
+  --warn-bg: #fbefd9;
+  --warn-text: #8a4f06;
+  --risk-read: #3b5f99;
+  --risk-write: #a15c07;
+  --risk-execute: #b42318;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Bricolage Grotesque", "Atkinson Hyperlegible Next", system-ui, sans-serif;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1a1918;
-    --surface: #232220;
-    --surface-2: #2c2a27;
-    --border: #3a3834;
-    --text: #ece9e4;
-    --muted: #9c978f;
-    --accent: #e0814a;
-    --accent-text: #1a1918;
-    --user-bg: #34302b;
-    --ok: #5fbf86;
-    --danger: #e3685d;
-    --warn-bg: #3a2f1c;
-    --warn-text: #f0c879;
-    --risk-read: #86a6dc;
-    --risk-write: #e0814a;
-    --risk-execute: #e3685d;
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  --bg: #161b19;
+  --surface: #212a26;
+  --surface-2: #1d2421;
+  --border: #34413b;
+  --text: #e6ece8;
+  --muted: #a7b3ac;
+  --accent: #6fcf8f;
+  --accent-text: #0d2416;
+  --mark: #4fbf74;
+  --user-bg: #2a3530;
+  --ok: #6fcf8f;
+  --danger: #f29b8f;
+  --warn-bg: #3a2d15;
+  --warn-text: #e7b062;
+  --risk-read: #9db7e6;
+  --risk-write: #e7b062;
+  --risk-execute: #f29b8f;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -65,12 +68,9 @@ body {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.logo {
-  display: grid; place-items: center;
-  width: 26px; height: 26px; border-radius: 7px;
-  background: var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 700;
-}
+.brand { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+.brand-mark { flex: none; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; }
 .model-form { display: flex; gap: 6px; align-items: center; flex: none; }
 .model-form select { max-width: 190px; }
 .model-form select, .model-form input {
@@ -117,7 +117,7 @@ body {
   padding: 8px 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
-.suggestion:hover:not(:disabled) { border-color: var(--accent); }
+.suggestion:hover:not(:disabled) { border-color: var(--text); }
 
 .msg { overflow-wrap: anywhere; }
 .msg-user { white-space: pre-wrap; }
@@ -142,7 +142,8 @@ body {
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
   padding: 8px 12px; font-size: 13px;
 }
-.tool-awaiting_approval { border-color: var(--accent); }
+/* Espera tu decisión: ámbar, no verde. El verde queda para lo aprobado. */
+.tool-awaiting_approval { border-color: var(--risk-write); border-width: 1.5px; }
 .tool-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tool-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .risk-read { background: var(--risk-read); }
@@ -205,14 +206,14 @@ body {
 }
 .sidebar-new { width: 100%; }
 .sidebar-title {
-  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 13px; font-weight: 700;
   color: var(--muted); margin: 8px 6px 0;
 }
 .sidebar-empty { font-size: 13px; color: var(--muted); margin: 0 6px; }
 .conversation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .conversation { display: flex; align-items: stretch; border-radius: 8px; }
 .conversation:hover, .conversation-active { background: var(--surface-2); }
-.conversation-active { box-shadow: inset 2px 0 0 var(--accent); }
+.conversation-active { box-shadow: inset 2px 0 0 var(--text); }
 .conversation-open {
   flex: 1; min-width: 0; text-align: left; cursor: pointer;
   font: inherit; color: var(--text); background: none; border: 0;
