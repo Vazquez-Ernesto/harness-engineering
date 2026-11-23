@@ -63,6 +63,14 @@ interface StreamChunk {
   error?: { message?: string; code?: number | string };
 }
 
+/** Qué suele significar cada error HTTP que NO se arregla reintentando. */
+export function providerErrorHint(provider: string, status: number): string | null {
+  if (status === 401 || status === 403) return `la API key de ${provider} no es válida o no tiene permiso: revísala en tu .env`;
+  if (status === 402) return `tu cuenta de ${provider} no tiene créditos o plan: revisa la facturación, o usa un modelo local`;
+  if (status === 404) return `el modelo o la URL no existen en ${provider}: revisa HARNESS_MODEL, HARNESS_PROVIDER y OLLAMA_BASE_URL`;
+  return null;
+}
+
 /** Error HTTP del proveedor (clave inválida, modelo inexistente, límite de uso...). */
 export class ProviderError extends Error {
   constructor(
@@ -70,7 +78,8 @@ export class ProviderError extends Error {
     readonly status: number,
     message: string,
   ) {
-    super(`${provider} respondió ${status}: ${message}`);
+    const hint = providerErrorHint(provider, status);
+    super(`${provider} respondió ${status}: ${message}${hint ? `\n→ ${hint}` : ""}`);
   }
 }
 
@@ -90,6 +99,12 @@ export interface OpenAICompatibleOptions {
   retryBaseMs?: number;
   /** Dónde contar qué se envía y qué vuelve (la consola del servidor). */
   log?: (message: string) => void;
+  /**
+   * Cuánto razona el modelo antes de responder ("none", "low", "medium", "high").
+   * Sin definir, el modelo usa su valor por defecto. En Ollama local, "none"
+   * apaga el razonamiento de modelos como qwen3 y acelera mucho las respuestas.
+   */
+  reasoningEffort?: string;
 }
 
 // ── Traducción: formato interno -> OpenAI ──────────────────────────────────
@@ -212,6 +227,7 @@ export class OpenAICompatibleModelClient implements ModelClient {
       model: this.options.model,
       messages: toChatMessages(request.system, request.messages, this.extraContentById),
       ...(tools.length > 0 ? { tools } : {}),
+      ...(this.options.reasoningEffort ? { reasoning_effort: this.options.reasoningEffort } : {}),
       stream: true,
       // Pide que el último evento incluya el conteo de tokens.
       stream_options: { include_usage: true },

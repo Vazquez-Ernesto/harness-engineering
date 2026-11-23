@@ -8,8 +8,9 @@ import { runEvals } from "../src/evals/runner.js";
 import { renderMarkdown, resultsBaseName } from "../src/evals/report.js";
 import { parseEvalsArgs } from "../src/evals/cli.js";
 import { parseDiagnosis } from "../src/qa/report.js";
+import { ProviderError } from "../src/model/openai-compatible.js";
 import { loadConfig } from "../src/config.js";
-import { FakeModel, message, text } from "./helpers/fake-model.js";
+import { FakeModel, message, readFile, text } from "./helpers/fake-model.js";
 
 const cases = loadCases(path.resolve("evals/cases"));
 const byId = (id: string) => cases.find((c) => c.id === id)!;
@@ -50,8 +51,8 @@ describe("scoreDiagnosis", () => {
 describe("runEvals", () => {
   it("ejecuta cada caso, puntúa y resume", async () => {
     const scripts = [
-      [message("end_turn", [text(report("bug en el código", "src/descuento.js:7"))])],
-      [message("end_turn", [text(report("bug en el código", "src/numeros.js"))])], // test-espar: tipo equivocado
+      [readFile("src/descuento.js"), message("end_turn", [text(report("bug en el código", "src/descuento.js:7"))])],
+      [readFile("src/numeros.js"), message("end_turn", [text(report("bug en el código", "src/numeros.js"))])], // test-espar: tipo equivocado
     ];
     const summary = await runEvals({
       config,
@@ -74,7 +75,7 @@ describe("runEvals", () => {
       cases: [byId("flaky-latencia")],
       repeat: 2,
       runsDir: runsDir(),
-      modelFactory: () => new FakeModel([message("end_turn", [text(report("flaky", "test/servicio.test.js"))])]),
+      modelFactory: () => new FakeModel([readFile("test/servicio.test.js"), message("end_turn", [text(report("flaky", "test/servicio.test.js"))])]),
     });
     // Copias limpias: el estado del flaky no pasa de una ejecución a la siguiente, así que ambas fallan y se diagnostican.
     expect(summary.runs.map((r) => r.status)).toEqual(["diagnosed", "diagnosed"]);
@@ -102,6 +103,37 @@ describe("runEvals", () => {
   });
 });
 
+describe("errores que no se arreglan reintentando", () => {
+  it("sin créditos (402) corta las evals en el primer intento en vez de seguir fallando", async () => {
+    let created = 0;
+    const summary = await runEvals({
+      config,
+      cases: [byId("bug-descuento"), byId("test-espar")],
+      repeat: 3,
+      runsDir: runsDir(),
+      modelFactory: () => {
+        created++;
+        return new FakeModel([new ProviderError("ollama", 402, "Add usage credits")]);
+      },
+    });
+    expect(created).toBe(1);
+    expect(summary.runs).toHaveLength(1);
+    expect(summary.aborted).toMatch(/402/);
+  });
+
+  it("un error pasajero no corta las evals", async () => {
+    const summary = await runEvals({
+      config,
+      cases: [byId("bug-descuento")],
+      repeat: 2,
+      runsDir: runsDir(),
+      modelFactory: () => new FakeModel([new ProviderError("ollama", 503, "saturado")]),
+    });
+    expect(summary.runs).toHaveLength(2);
+    expect(summary.aborted).toBeNull();
+  });
+});
+
 describe("informe y CLI", () => {
   it("el nombre del archivo de resultados es seguro aunque el modelo tenga ':' o '/'", () => {
     const name = resultsBaseName({ startedAt: "2026-11-22T10:00:00.000Z", provider: "ollama", model: "qwen/qwen3:480b" } as never);
@@ -114,9 +146,10 @@ describe("informe y CLI", () => {
       cases: [byId("bug-descuento")],
       repeat: 1,
       runsDir: runsDir(),
-      modelFactory: () => new FakeModel([message("end_turn", [text(report("bug en el código", "src/descuento.js"))])]),
+      modelFactory: () => new FakeModel([readFile("src/descuento.js"), message("end_turn", [text(report("bug en el código", "src/descuento.js"))])]),
     });
     const md = renderMarkdown(summary);
+    expect(summary.runs[0]!.report).toMatch(/^## Diagnóstico/);
     expect(md).toContain("**Acierto: 100 %** (1/1)");
     expect(md).toContain("| bug-descuento | bug en el código | bug en el código | 1/1 | **1/1** |");
   });
@@ -131,4 +164,16 @@ describe("informe y CLI", () => {
     expect(() => parseEvalsArgs(["--min-score", "80"])).toThrow(/entre 0 y 1/);
     expect(() => parseEvalsArgs(["--nada"])).toThrow(/desconocido/);
   });
+});
+
+it("el informe cita el diagnóstico de los casos fallados, para ver por qué fallaron", async () => {
+  const summary = await runEvals({
+    config,
+    cases: [byId("bug-descuento")],
+    repeat: 1,
+    runsDir: runsDir(),
+    modelFactory: () =>
+      new FakeModel([readFile("src/descuento.js"), message("end_turn", [text(report("bug en el código", "test/descuento.test.js:6"))])]),
+  });
+  expect(renderMarkdown(summary)).toContain("  > **Evidencia:** test/descuento.test.js:6");
 });

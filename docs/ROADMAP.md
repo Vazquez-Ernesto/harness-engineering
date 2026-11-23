@@ -70,6 +70,16 @@ Decisión de producto: **agente de QA, local y en CI** (ver [PRODUCTO.md](PRODUC
 - [x] Windows: los comandos corren con PowerShell; claves también desde el `.env` del harness para usarlo desde cualquier carpeta
 - [x] Dependencias con vulnerabilidades conocidas actualizadas (`ws`)
 
+## Fase 0.12 — Lo que enseñó la primera medición real ✅
+
+Las primeras evals con modelos reales fallaron por configuración, no por el agente, y un modelo local acertó el tipo sin leer el código. Arreglos:
+
+- [x] El `.env` se valida al arrancar: variables repetidas, líneas mal escritas, proveedor elegido solo; `HARNESS_PROVIDER` acepta mayúsculas
+- [x] Errores que no se arreglan reintentando (401/402/403/404) explican qué revisar y cortan las evals en el primer caso, sin guardar un informe falso
+- [x] El informe de evals guarda el diagnóstico de cada caso: se ve por qué falló sin abrir el transcript
+- [x] **Control del harness sobre la investigación:** si el agente concluye sin leer archivos, o culpa al código habiendo leído solo tests, se le devuelve el trabajo una vez
+- [x] `HARNESS_REASONING_EFFORT` para apagar el razonamiento en modelos locales (más rápido sin GPU)
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

@@ -39,7 +39,10 @@ export function renderMarkdown(summary: EvalSummary): string {
     .filter((r) => !r.score.passed)
     .map((r) => {
       const note = r.score.kindOk && !r.score.evidenceOk ? " (tipo bien, evidencia sin el archivo esperado)" : "";
-      return `- \`${r.caseId}\` #${r.attempt}: ${statusLabel(r)}${note}. Transcript en \`${r.workspace}/.harness/\``;
+      const line = `- \`${r.caseId}\` #${r.attempt}: ${statusLabel(r)}${note}. Transcript en \`${r.workspace}/.harness/\``;
+      // El informe del agente, citado: así se ve qué concluyó sin abrir el transcript.
+      const quoted = r.report ? "\n" + r.report.split("\n").map((l) => `  > ${l}`).join("\n") : "";
+      return line + quoted;
     });
 
   const tokens = summary.totalUsage;

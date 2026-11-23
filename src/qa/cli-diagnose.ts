@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig, loadDotEnv } from "../config.js";
+import { autoProviderNotice } from "../model/providers.js";
 import { JsonlTranscript } from "../observability/transcript.js";
 import { formatUsage } from "../observability/usage.js";
 import { createTerminalEvents, bold, dim, green, red, yellow } from "../ui/terminal.js";
@@ -49,6 +50,8 @@ export async function runDiagnoseCli(argv: string[]): Promise<number> {
   transcript.record({ type: "session_start", mode: "diagnose", provider: config.provider, model: config.model, test: args.test });
 
   console.log(`${bold("harness diagnose")} ${dim(`· ${config.provider} · ${config.model} · ${args.cwd}`)}`);
+  const notice = autoProviderNotice(process.env);
+  if (notice) console.log(yellow(`⚠ ${notice}`));
   console.log(dim(`Ejecutando: ${args.test}`));
 
   const result = await diagnose({
@@ -66,6 +69,7 @@ export async function runDiagnoseCli(argv: string[]): Promise<number> {
 
   // El informe ya se vio en pantalla mientras llegaba (streaming): no se repite.
   const report = result.diagnosis.section || result.report;
+  if (result.review) console.log(dim("\n[El harness le pidió al agente que verificara su hipótesis leyendo el código.]"));
   console.log(`\n${dim(`[${result.turn.steps} pasos · ${formatUsage(config.model, result.turn.usage)}]`)}`);
   if (args.out) {
     fs.writeFileSync(path.resolve(args.out), report + "\n", "utf8");

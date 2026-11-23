@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig, loadDotEnv } from "../config.js";
+import { autoProviderNotice } from "../model/providers.js";
 import { bold, dim, green, red, yellow } from "../ui/terminal.js";
 import { loadCases } from "./cases.js";
 import { renderMarkdown, resultsBaseName } from "./report.js";
@@ -71,7 +72,8 @@ function describe(r: RunRecord): string {
 
 function line(r: RunRecord): string {
   const mark = r.score.passed ? green("✓") : red("✗");
-  const meta = dim(`· ${r.steps} pasos · ${(r.durationMs / 1000).toFixed(1)} s`);
+  const reviewed = r.reviewed ? " · revisado por el harness" : "";
+  const meta = dim(`· ${r.steps} pasos · ${(r.durationMs / 1000).toFixed(1)} s${reviewed}`);
   return `${mark} ${r.caseId} #${r.attempt}  ${dim(`esperado: ${r.expectedKind} ·`)} ${describe(r)} ${meta}`;
 }
 
@@ -91,6 +93,8 @@ export async function runEvalsCli(argv: string[]): Promise<number> {
   }
 
   console.log(`${bold("harness evals")} ${dim(`· ${config.provider} · ${config.model} · ${cases.length} casos × ${args.repeat}`)}`);
+  const notice = autoProviderNotice(process.env);
+  if (notice) console.log(yellow(`⚠ ${notice}`));
   const stamp = new Date().toISOString().split(":").join("-").split(".").join("-");
   const summary = await runEvals({
     config,
@@ -99,6 +103,15 @@ export async function runEvalsCli(argv: string[]): Promise<number> {
     runsDir: path.resolve("evals", ".runs", stamp),
     onRun: (r) => console.log(line(r)),
   });
+
+  if (summary.aborted) {
+    // No se guarda informe: un 0 % por falta de créditos no dice nada del agente
+    // y ensuciaría el historial de resultados.
+    console.log(`\n${red(bold("Evals cortadas: el proveedor rechazó la petición y los demás casos fallarían igual."))}`);
+    console.log(summary.aborted);
+    console.log(dim("No se guardó ningún informe. Corrige la configuración y vuelve a lanzarlas."));
+    return 2;
+  }
 
   fs.mkdirSync(args.outDir, { recursive: true });
   const base = path.join(args.outDir, resultsBaseName(summary));

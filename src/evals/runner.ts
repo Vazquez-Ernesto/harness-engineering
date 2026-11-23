@@ -7,7 +7,7 @@
  */
 import path from "node:path";
 import type { HarnessConfig } from "../config.js";
-import type { ModelClient } from "../model/client.js";
+import { isFatalModelError, type ModelClient } from "../model/client.js";
 import { JsonlTranscript } from "../observability/transcript.js";
 import { emptyUsage, estimateCostUsd, type UsageTotals } from "../observability/usage.js";
 import { diagnose } from "../qa/diagnose.js";
@@ -29,6 +29,10 @@ export interface RunRecord {
   /** Carpeta de la ejecución: ahí queda el transcript para investigar fallos. */
   workspace: string;
   error?: string;
+  /** La sección "## Diagnóstico" que entregó el agente: para ver POR QUÉ acertó o falló sin abrir el transcript. */
+  report?: string;
+  /** Si el harness tuvo que devolverle el trabajo al agente (ver qa/investigation.ts). */
+  reviewed?: boolean;
 }
 
 export interface EvalSummary {
@@ -42,6 +46,12 @@ export interface EvalSummary {
   accuracy: number;
   costUsd: number | null;
   totalUsage: UsageTotals;
+  /**
+   * Si las evals se cortaron por un error que no se arregla reintentando
+   * (clave inválida, sin créditos, modelo inexistente), el motivo. Esos
+   * resultados no miden al agente: no deben guardarse como si lo hicieran.
+   */
+  aborted: string | null;
 }
 
 export interface RunEvalsOptions {
@@ -67,9 +77,11 @@ export async function runEvals(options: RunEvalsOptions): Promise<EvalSummary> {
   const { config, cases, repeat, runsDir } = options;
   const startedAt = (options.now ?? (() => new Date()))().toISOString();
   const runs: RunRecord[] = [];
+  let aborted: string | null = null;
 
   for (const evalCase of cases) {
-    for (let attempt = 1; attempt <= repeat; attempt++) {
+    if (aborted) break;
+    for (let attempt = 1; attempt <= repeat && !aborted; attempt++) {
       const workspace = prepareWorkspace(evalCase, path.join(runsDir, `${evalCase.id}-${attempt}`));
       const started = Date.now();
       const base = {
@@ -106,6 +118,8 @@ export async function runEvals(options: RunEvalsOptions): Promise<EvalSummary> {
             steps: result.turn.steps,
             usage: result.turn.usage,
             durationMs: Date.now() - started,
+            report: result.diagnosis.section,
+            reviewed: result.review !== null,
           };
         }
       } catch (err) {
@@ -119,6 +133,8 @@ export async function runEvals(options: RunEvalsOptions): Promise<EvalSummary> {
           durationMs: Date.now() - started,
           error: (err as Error).message,
         };
+        // Sin clave, sin créditos o sin modelo, los demás casos fallarían igual: se corta aquí.
+        if (isFatalModelError(err)) aborted = (err as Error).message;
       }
       runs.push(record);
       options.onRun?.(record);
@@ -139,5 +155,6 @@ export async function runEvals(options: RunEvalsOptions): Promise<EvalSummary> {
     accuracy: runs.length === 0 ? 0 : passed / runs.length,
     costUsd: estimateCostUsd(config.model, totalUsage),
     totalUsage,
+    aborted,
   };
 }

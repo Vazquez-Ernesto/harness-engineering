@@ -6,7 +6,7 @@ import {
   mapFinishReason,
   toChatMessages,
 } from "../src/model/openai-compatible.js";
-import { InvalidToolInputError } from "../src/model/client.js";
+import { InvalidToolInputError, isFatalModelError } from "../src/model/client.js";
 import { createDefaultRegistry } from "../src/tools/registry.js";
 import { sseResponse } from "./helpers/sse.js";
 
@@ -187,6 +187,27 @@ describe("OpenAICompatibleModelClient", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(message.stop_reason).toBe("end_turn");
+  });
+
+  it("reasoning_effort solo viaja si se configura", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      sseResponse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]),
+    );
+    await clientWith(fetchMock).send(request());
+    await clientWith(fetchMock, { reasoningEffort: "none" }).send(request());
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
+    expect(bodies[0]).not.toHaveProperty("reasoning_effort");
+    expect(bodies[1].reasoning_effort).toBe("none");
+  });
+
+  it("los errores que no se arreglan reintentando explican qué revisar", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("Add usage credits", { status: 402 }));
+    const err = await clientWith(fetchMock).send(request()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProviderError);
+    expect((err as Error).message).toMatch(/402: Add usage credits\n→ .*créditos/);
+    expect(isFatalModelError(err)).toBe(true);
+    expect(isFatalModelError(new ProviderError("x", 429, "despacio"))).toBe(false);
+    expect(isFatalModelError(new Error("otra cosa"))).toBe(false);
   });
 
   it("no reintenta errores del cliente como un 401", async () => {

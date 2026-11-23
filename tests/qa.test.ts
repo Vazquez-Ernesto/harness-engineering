@@ -12,7 +12,8 @@ import { writeFileTool } from "../src/tools/write-file.js";
 import { bashTool } from "../src/tools/bash.js";
 import type { Tool } from "../src/tools/types.js";
 import { loadConfig } from "../src/config.js";
-import { FakeModel, message, text, toolUse } from "./helpers/fake-model.js";
+import { FakeModel, message, readFile, text, toolUse } from "./helpers/fake-model.js";
+import { filesRead, isTestPath } from "../src/qa/investigation.js";
 import { makeWorkspace } from "./helpers/workspace.js";
 
 const REPORT = `Revisé el test y la función.
@@ -24,6 +25,28 @@ const REPORT = `Revisé el test y la función.
 **Evidencia:** suma.js:1 devuelve a - b
 **Arreglo propuesto:** cambiar \`a - b\` por \`a + b\`
 **Confianza:** alta, el test y el código no dejan dudas`;
+
+describe("control de la investigación", () => {
+  it("reconoce archivos de test de Node, Java, Python y Go", () => {
+    for (const p of ["test/a.js", "src\\test\\java\\CalcTest.java", "app.spec.ts", "x.test.js", "__tests__/y.js", "CalcTest.java", "test_x.py", "x_test.go"]) {
+      expect(isTestPath(p), p).toBe(true);
+    }
+    for (const p of ["src/descuento.js", "src/main/java/Calc.java", "contest.js", "latest.py", "src/Testing.java"]) {
+      expect(isTestPath(p), p).toBe(false);
+    }
+  });
+
+  it("una lectura que falló no cuenta como leída", () => {
+    const call = toolUse("read_file", { path: "no-existe.js" }) as { id: string };
+    const conversation = (isError: boolean) =>
+      [
+        { role: "assistant", content: [call] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: call.id, content: "…", is_error: isError }] },
+      ] as never;
+    expect(filesRead(conversation(false))).toEqual(["no-existe.js"]);
+    expect(filesRead(conversation(true))).toEqual([]);
+  });
+});
 
 describe("diagnosePolicy", () => {
   const pm = new PermissionManager("ask", async () => "no", diagnosePolicy(["npm test"]));
@@ -113,6 +136,9 @@ describe("diagnose", () => {
         toolUse("bash", { command: "rm -rf ." }),
       ]),
       message("end_turn", [text(REPORT)]),
+      // No leyó nada: el harness le pide verificar, y esta vez lee el código.
+      readFile("suma.js"),
+      message("end_turn", [text(REPORT)]),
     ]);
 
     await diagnose({ config, workspaceRoot: root, testCommand: "exit 1", model });
@@ -121,6 +147,50 @@ describe("diagnose", () => {
     const results = model.requests[1]!.messages.at(-1)!.content as { is_error: boolean; content: string }[];
     expect(results.map((r) => r.is_error)).toEqual([true, true]);
     expect(results[0]!.content).toMatch(/modo diagnóstico/);
+  });
+
+  it("si concluye sin leer ningún archivo, el harness le devuelve el trabajo una vez", async () => {
+    const root = await makeWorkspace({ "suma.js": "module.exports = (a, b) => a - b;\n" });
+    const model = new FakeModel([message("end_turn", [text(REPORT)]), readFile("suma.js"), message("end_turn", [text(REPORT)])]);
+    const result = await diagnose({ config, workspaceRoot: root, testCommand: "exit 1", model });
+
+    if (result.status === "passed") throw new Error("inesperado");
+    expect(result.review).toMatch(/no leíste ningún archivo/);
+    // La indicación le llega al modelo como un mensaje nuevo, y se suman los pasos de ambas vueltas.
+    expect(model.requests[1]!.messages.at(-1)!.content).toBe(result.review);
+    expect(result.turn.steps).toBe(3);
+    expect(result.status).toBe("diagnosed");
+  });
+
+  it("'bug en el código' habiendo leído solo tests: le pide leer el código", async () => {
+    const root = await makeWorkspace({ "test/suma.test.js": "assert(suma(2, 3) === 5)\n", "src/suma.js": "a - b\n" });
+    const model = new FakeModel([
+      readFile("test/suma.test.js"),
+      message("end_turn", [text(REPORT)]),
+      readFile("src/suma.js"),
+      message("end_turn", [text(REPORT)]),
+    ]);
+    const result = await diagnose({ config, workspaceRoot: root, testCommand: "exit 1", model });
+    if (result.status === "passed") throw new Error("inesperado");
+    expect(result.review).toMatch(/sin leer el código/);
+  });
+
+  it("si leyó el código que culpa, no hay revisión", async () => {
+    const root = await makeWorkspace({ "src/suma.js": "a - b\n" });
+    const model = new FakeModel([readFile("src/suma.js"), message("end_turn", [text(REPORT)])]);
+    const result = await diagnose({ config, workspaceRoot: root, testCommand: "exit 1", model });
+    if (result.status === "passed") throw new Error("inesperado");
+    expect(result.review).toBeNull();
+    expect(model.requests).toHaveLength(2);
+  });
+
+  it("si en la revisión no entrega informe, se queda con el primero", async () => {
+    const root = await makeWorkspace();
+    const model = new FakeModel([message("end_turn", [text(REPORT)]), message("end_turn", [text("Ya está.")])]);
+    const result = await diagnose({ config, workspaceRoot: root, testCommand: "exit 1", model });
+    if (result.status === "passed") throw new Error("inesperado");
+    expect(result.status).toBe("diagnosed");
+    expect(result.diagnosis.kind).toBe("bug en el código");
   });
 
   it("si el modelo no entrega el informe con formato, lo marca como no_report", async () => {

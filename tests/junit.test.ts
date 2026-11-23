@@ -7,7 +7,7 @@ import { diagnose } from "../src/qa/diagnose.js";
 import { shellInvocation, shellName } from "../src/tools/shell.js";
 import { buildSystemPrompt } from "../src/prompts/system.js";
 import { loadConfig } from "../src/config.js";
-import { FakeModel, message, text } from "./helpers/fake-model.js";
+import { FakeModel, message, readFile, text } from "./helpers/fake-model.js";
 import { makeWorkspace } from "./helpers/workspace.js";
 
 const fixture = (name: string) => fs.readFileSync(path.resolve("tests/fixtures/junit", name), "utf8");
@@ -105,7 +105,7 @@ describe("diagnose con JUnit", () => {
 
   it("si los tests generan reportes JUnit, el modelo los recibe", async () => {
     const root = await makeWorkspace({ "reporte.xml": fixture("surefire-fallo.xml") });
-    const model = new FakeModel([message("end_turn", [text("## Diagnóstico\n**Tipo:** bug en el código")])]);
+    const model = new FakeModel([readFile("reporte.xml"), message("end_turn", [text("## Diagnóstico\n**Tipo:** test incorrecto")])]);
     // El "comando de tests" genera el reporte como lo haría Maven, y falla.
     await diagnose({
       config: loadConfig({ OLLAMA_BASE_URL: "http://127.0.0.1:1/v1" }),
