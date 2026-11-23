@@ -11,7 +11,7 @@ import {
 } from "../src/ci/github.js";
 import { applyApiKey, readActionInputs, runAction } from "../src/ci/action.js";
 import { loadConfig } from "../src/config.js";
-import { FakeModel, message, text } from "./helpers/fake-model.js";
+import { FakeModel, message, readFile, text } from "./helpers/fake-model.js";
 import { makeWorkspace } from "./helpers/workspace.js";
 
 const REPORT = `Revisé el código.
@@ -119,7 +119,7 @@ describe("inputs de la Action", () => {
 
 describe("runAction", () => {
   async function setup(files: Record<string, string>, extraEnv: NodeJS.ProcessEnv = {}) {
-    const repo = await makeWorkspace(files);
+    const repo = await makeWorkspace({ "src/app.js": "module.exports = 1;\n", ...files });
     const meta = await makeWorkspace({ "event.json": '{"pull_request":{"number":7}}' });
     const env: NodeJS.ProcessEnv = {
       GITHUB_WORKSPACE: repo,
@@ -142,7 +142,7 @@ describe("runAction", () => {
 
     const code = await runAction({
       env,
-      model: new FakeModel([message("end_turn", [text(REPORT)])]),
+      model: new FakeModel([readFile("src/app.js"), message("end_turn", [text(REPORT)])]),
       fetch: fetchMock,
       log: () => {},
     });
@@ -160,7 +160,7 @@ describe("runAction", () => {
 
   it("con fail-on-test-failure=false no falla el job", async () => {
     const { env } = await setup({}, { HARNESS_FAIL_ON_TEST_FAILURE: "false", HARNESS_COMMENT: "false" });
-    const code = await runAction({ env, model: new FakeModel([message("end_turn", [text(REPORT)])]), log: () => {} });
+    const code = await runAction({ env, model: new FakeModel([readFile("src/app.js"), message("end_turn", [text(REPORT)])]), log: () => {} });
     expect(code).toBe(0);
   });
 
@@ -191,7 +191,7 @@ describe("runAction", () => {
     const lines: string[] = [];
     const code = await runAction({
       env,
-      model: new FakeModel([message("end_turn", [text(REPORT)])]),
+      model: new FakeModel([readFile("src/app.js"), message("end_turn", [text(REPORT)])]),
       fetch: fetchMock,
       log: (l) => lines.push(l),
     });

@@ -59,6 +59,7 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 | `HARNESS_PROVIDER` | el primero con clave | `anthropic`, `gemini`, `openrouter` u `ollama` |
 | `HARNESS_MODEL` | según proveedor | Modelo concreto |
 | `HARNESS_EFFORT` | `high` | Solo Anthropic: cuánto razona el modelo (`low` … `max`) |
+| `HARNESS_REASONING_EFFORT` | lo que decida el modelo | Gemini, OpenRouter y Ollama: `none`, `low`, `medium` o `high`. `none` apaga el razonamiento (mucho más rápido en un PC sin GPU) |
 | `HARNESS_MAX_STEPS` | `50` | Máximo de llamadas al modelo por cada mensaje tuyo |
 | `HARNESS_PORT` | `4317` | Puerto de la UI web |
 | `HARNESS_LOG` | `info` | Log en la consola del servidor: `off`, `info` o `debug` |
@@ -144,6 +145,20 @@ node --import tsx src/cli.ts evals --repeat 3
 ```powershell
 node --import tsx src/cli.ts diagnose --cwd C:\ruta\a\mi-proyecto --test "mvn -B -q test"
 ```
+
+**Modelo local con Ollama (gratis, tu código no sale de tu PC):**
+
+```powershell
+ollama pull qwen3:8b
+notepad .env   # HARNESS_PROVIDER=ollama, HARNESS_MODEL=qwen3:8b, OLLAMA_BASE_URL=http://localhost:11434/v1
+node --import tsx src/cli.ts evals --case bug-descuento   # prueba con UN caso antes de lanzar todos
+```
+
+- `OLLAMA_BASE_URL` es obligatorio si también tienes `OLLAMA_API_KEY`: sin ella, el harness usa Ollama Cloud.
+- Sin GPU, un modelo de 8B tarda varios minutos por caso. Con `HARNESS_REASONING_EFFORT=none` no "piensa" antes de responder y va bastante más rápido (a cambio, puede razonar peor: compáralo con las evals).
+- Mira cuánta memoria usa con `ollama ps`. Si la columna CONTEXT es enorme y el PC se arrastra, crea una variante con contexto más chico: un archivo `Modelfile` con dos líneas, `FROM qwen3:8b` y `PARAMETER num_ctx 16384`, y luego `ollama create qwen3-16k -f Modelfile` (y `HARNESS_MODEL=qwen3-16k`).
+
+**Si algo de la configuración está mal, el harness te lo dice al arrancar:** variables repetidas en el `.env`, proveedor elegido solo porque falta `HARNESS_PROVIDER`, o una clave sin créditos (402), inválida (401/403) o un modelo que no existe (404). En las evals, esos errores cortan la ejecución en el primer caso y no se guarda un informe falso.
 
 **Comando `harness` desde cualquier carpeta** (opcional): `npm run build` y luego `npm link`, una vez, en la carpeta del harness. Después, desde la carpeta de cualquier proyecto: `harness diagnose --cwd . --test "mvn -B -q test"`. Las claves se leen del `.env` del proyecto y, si no está ahí, del `.env` de la carpeta del harness.
 

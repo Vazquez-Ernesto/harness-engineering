@@ -15,6 +15,7 @@ import { runShell } from "../tools/shell.js";
 import { diagnosePolicy } from "./policy.js";
 import { buildDiagnosePrompt, parseDiagnosis, type ParsedDiagnosis } from "./report.js";
 import { findJUnitReports, formatJUnitSummary, readJUnitReports } from "./junit.js";
+import { investigationFeedback } from "./investigation.js";
 
 export interface DiagnoseOptions {
   config: HarnessConfig;
@@ -38,7 +39,10 @@ export type DiagnoseResult =
       /** Respuesta completa del agente (razonamiento + informe). */
       report: string;
       diagnosis: ParsedDiagnosis;
+      /** Pasos y tokens de toda la investigación (incluida la revisión, si la hubo). */
       turn: TurnResult;
+      /** Indicación que el harness le devolvió al agente porque su investigación no respaldaba el informe. */
+      review: string | null;
     };
 
 /** El texto de la última respuesta del agente. */
@@ -79,8 +83,29 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
   });
 
   const turn = await agent.send(buildDiagnosePrompt(testCommand, run.exitCode, testOutput, junitSummary), options.signal);
-  const report = lastAssistantText(agent.messages);
-  const diagnosis = parseDiagnosis(report);
+  let report = lastAssistantText(agent.messages);
+  let diagnosis = parseDiagnosis(report);
+
+  // Control del harness: ¿leyó lo necesario para concluir lo que concluye?
+  // Una sola revisión: si tampoco la hace bien, nos quedamos con su mejor informe.
+  const review = turn.outcome === "completed" ? investigationFeedback(agent.messages, diagnosis) : null;
+  if (review) {
+    options.transcript?.record({ type: "diagnose_review", feedback: review });
+    const second = await agent.send(review, options.signal);
+    turn.steps += second.steps;
+    turn.usage.inputTokens += second.usage.inputTokens;
+    turn.usage.outputTokens += second.usage.outputTokens;
+    turn.usage.cacheReadTokens += second.usage.cacheReadTokens;
+    turn.usage.cacheWriteTokens += second.usage.cacheWriteTokens;
+    turn.outcome = second.outcome;
+    const revised = lastAssistantText(agent.messages);
+    const revisedDiagnosis = parseDiagnosis(revised);
+    if (revisedDiagnosis.kind) {
+      report = revised;
+      diagnosis = revisedDiagnosis;
+    }
+  }
+
   return {
     status: diagnosis.kind ? "diagnosed" : "no_report",
     exitCode: run.exitCode,
@@ -88,5 +113,6 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
     report,
     diagnosis,
     turn,
+    review,
   };
 }

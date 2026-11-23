@@ -45,7 +45,8 @@ ${truncateMiddle(output, outputLimit)}
 
 Cómo trabajar:
 1. Identifica qué tests fallan y con qué error.${junitSummary ? " Usa <junit_report> como fuente principal: dice qué test falló, el mensaje y en qué línea." : ""}
-2. Lee el test y el código que prueba. No adivines el contenido de un archivo: léelo.
+2. Lee el test que falla Y el código que prueba (con read_file). No adivines el contenido de un archivo: léelo.
+   Concluir solo con la salida de los tests no vale: esa salida dice DÓNDE se ve el fallo, no DÓNDE está.
 3. Decide el tipo de fallo:
    - "bug en el código": el código hace algo mal y el test lo detecta bien.
    - "test incorrecto": el test espera algo equivocado o desactualizado.
@@ -59,9 +60,9 @@ Termina tu respuesta con este informe, exactamente con estos campos y nada despu
 **Tests que fallan:** nombres de los tests
 **Tipo:** uno de: ${FAILURE_KINDS.join(" | ")}
 **Causa:** una o dos frases
-**Evidencia:** archivo:línea y qué muestra
+**Evidencia:** archivo:línea DONDE ESTÁ el problema y qué muestra (si es "bug en el código", una línea del código que leíste, no del test)
 **Arreglo propuesto:** el cambio concreto (un diff corto si es posible)
-**Confianza:** alta | media | baja, y por qué`;
+**Confianza:** alta | media | baja, y por qué ("alta" solo si leíste el código implicado)`;
 }
 
 export interface ParsedDiagnosis {

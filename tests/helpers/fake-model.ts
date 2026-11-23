@@ -61,3 +61,8 @@ export function message(stopReason: BetaStopReason, content: BetaContentBlock[])
     },
   } as unknown as BetaMessage;
 }
+
+/** Atajo: el modelo lee un archivo (el diagnóstico exige leer código antes de concluir). */
+export function readFile(path: string): BetaMessage {
+  return message("tool_use", [toolUse("read_file", { path })]);
+}
