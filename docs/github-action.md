@@ -49,7 +49,7 @@ Crea el secret `OLLAMA_API_KEY` en *Settings → Secrets and variables → Actio
 | `fail-on-test-failure` | `true` | Hacer fallar el job si los tests fallan |
 | `github-token` | `github.token` | Token para comentar |
 
-**Outputs:** `status` (`passed`, `diagnosed`, `no_report`), `kind` (tipo de fallo) y `confidence`.
+**Outputs:** `status` (`passed`, `diagnosed`, `no_report`, o `not_diagnosed` si los tests fallan y no hay API key), `kind` (tipo de fallo) y `confidence`.
 
 ## Seguridad
 
@@ -60,8 +60,12 @@ Un PR trae código de otra persona, y ese código se ejecuta con los tests. La A
 - **El comentario se sanea.** El informe lo escribe un modelo que leyó código del PR: se neutralizan las menciones (`@usuario`) y se recorta el tamaño.
 - **Sin inyección en el YAML.** Los inputs llegan como variables de entorno, nunca interpolados dentro de un script.
 - **Usa `on: pull_request`, nunca `pull_request_target`.** El segundo ejecuta el código del PR con acceso a tus secretos.
-- **PRs desde forks:** GitHub no les pasa secretos. La Action lo detecta, avisa y no falla.
+- **PRs desde forks:** GitHub no les pasa secretos. La Action lo detecta y avisa: los tests se ejecutan igual (y el job falla si fallan), solo que sin diagnóstico.
 - **Fija la versión** de la Action con un tag o un commit en vez de `@main`, para que un cambio en este repo no cambie tu CI sin que lo sepas.
+
+## Este repo la usa
+
+El job `checks` de `.github/workflows/ci.yml` corre los tests unitarios **del propio harness** con esta Action y Gemini: si un PR rompe un test, el harness comenta en ese PR por qué. Para activarlo, crea el secret `GEMINI_API_KEY` (clave de https://aistudio.google.com/apikey) en *Settings → Secrets and variables → Actions*. Para cambiar de modelo sin tocar el código, crea la variable `HARNESS_GEMINI_MODEL` en la pestaña *Variables* de esa misma página.
 
 ## Cómo se prueba
 

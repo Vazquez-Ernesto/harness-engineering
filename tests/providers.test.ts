@@ -31,7 +31,7 @@ describe("selección de proveedor", () => {
   });
 
   it("el modelo por defecto depende del proveedor y HARNESS_MODEL lo sobrescribe", () => {
-    expect(loadConfig({ GEMINI_API_KEY: "x" })).toMatchObject({ provider: "gemini", model: "gemini-2.5-flash" });
+    expect(loadConfig({ GEMINI_API_KEY: "x" })).toMatchObject({ provider: "gemini", model: "gemini-3.8-flash" });
     expect(loadConfig({ GEMINI_API_KEY: "x", HARNESS_MODEL: "otro" }).model).toBe("otro");
   });
 

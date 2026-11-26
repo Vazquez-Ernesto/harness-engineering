@@ -23,7 +23,14 @@ jobs:
   checks:
     name: Typecheck, tests unitarios y build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # pull-requests: write para que el harness comente su diagnóstico en el PR.
+    permissions:
+      contents: read
+      pull-requests: write
+    # Los casos Java de las evals son obligatorios aquí (en local se saltan si no hay Maven).
+    env:
+      HARNESS_REQUIRE_JAVA: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,10 +48,16 @@ jobs:
       # camino típico para ejecutar código en la CI. Ninguna los necesita.
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
-      - name: Tests unitarios (con los casos Java obligatorios)
-        run: npm test
-        env:
-          HARNESS_REQUIRE_JAVA: "1"
+      # El harness diagnostica sus propios tests ("dogfooding"): corre npm test y,
+      # si algo falla, el agente investiga en solo lectura y comenta la causa en el PR.
+      # Sin el secret GEMINI_API_KEY (o en PRs desde forks) los tests corren igual, sin diagnóstico.
+      - name: Tests unitarios, con diagnóstico si fallan
+        uses: ./
+        with:
+          test-command: npm test
+          provider: gemini
+          model: ${{ vars.HARNESS_GEMINI_MODEL }}
+          api-key: ${{ secrets.GEMINI_API_KEY }}
       - run: npm run build
 
   e2e:

@@ -15,6 +15,7 @@ import { loadConfig, type HarnessConfig } from "../config.js";
 import type { ModelClient } from "../model/client.js";
 import { PROVIDERS, isProviderId, isConfigured } from "../model/providers.js";
 import { diagnose, type DiagnoseResult } from "../qa/diagnose.js";
+import { runShell } from "../tools/shell.js";
 import {
   COMMENT_MARKER,
   appendSummary,
@@ -50,7 +51,7 @@ export function readActionInputs(env: NodeJS.ProcessEnv): ActionInputs {
  */
 export function applyApiKey(env: NodeJS.ProcessEnv): void {
   const key = env.HARNESS_API_KEY;
-  const provider = env.HARNESS_PROVIDER;
+  const provider = env.HARNESS_PROVIDER?.trim().toLowerCase();
   if (!key || !provider) return;
   if (!isProviderId(provider)) throw new Error(`Proveedor desconocido: ${provider}`);
   env[PROVIDERS[provider].apiKeyEnv] = key;
@@ -86,8 +87,10 @@ export async function runAction(options: RunActionOptions = {}): Promise<number>
 
   if (!options.model && !isConfigured(config.provider, env)) {
     // Típico en PRs desde forks: GitHub no pasa secretos y no hay clave.
-    log(`::warning::harness: no hay API key para ${config.provider}; se omite el diagnóstico.`);
-    return 0;
+    // Sin clave no hay diagnóstico, pero los tests SÍ se ejecutan: si no, la
+    // CI quedaría en verde sin haber probado nada.
+    log(`::warning::harness: no hay API key para ${config.provider}; los tests se ejecutan, pero sin diagnóstico.`);
+    return runTestsWithoutDiagnosis(inputs, env, log);
   }
 
   log(`harness: ejecutando \`${inputs.testCommand}\` en ${inputs.workingDirectory}`);
@@ -100,6 +103,7 @@ export async function runAction(options: RunActionOptions = {}): Promise<number>
     events: { onToolCall: ({ name, summary }) => log(`  ${name} ${summary}`) },
   });
   const durationMs = Date.now() - started;
+  logTestOutput(result.testOutput, log);
 
   const kind = result.status === "passed" ? "" : (result.diagnosis.kind ?? "");
   const confidence = result.status === "passed" ? "" : (result.diagnosis.confidence ?? "");
@@ -126,4 +130,24 @@ export async function runAction(options: RunActionOptions = {}): Promise<number>
 
   if (result.status === "passed") return 0;
   return inputs.failOnTestFailure ? 1 : 0;
+}
+
+/** Sin modelo: solo ejecuta los tests y respeta fail-on-test-failure. */
+async function runTestsWithoutDiagnosis(inputs: ActionInputs, env: NodeJS.ProcessEnv, log: (line: string) => void): Promise<number> {
+  const run = await runShell(inputs.testCommand, { cwd: inputs.workingDirectory, timeoutMs: 10 * 60_000 });
+  logTestOutput([run.stdout, run.stderr].filter(Boolean).join("\n"), log);
+  const passed = run.exitCode === 0;
+  writeOutputs(env.GITHUB_OUTPUT, { status: passed ? "passed" : "not_diagnosed", kind: "", confidence: "" });
+  log(passed ? "harness: los tests pasan." : `harness: los tests fallan (código ${run.exitCode ?? "señal"}); sin API key no hay diagnóstico.`);
+  if (passed) return 0;
+  return inputs.failOnTestFailure ? 1 : 0;
+}
+
+/** La salida de los tests en el log del job, plegada en un grupo para no taparlo todo. */
+function logTestOutput(output: string, log: (line: string) => void): void {
+  const trimmed = output.trimEnd();
+  if (!trimmed) return;
+  log("::group::Salida de los tests");
+  log(trimmed);
+  log("::endgroup::");
 }

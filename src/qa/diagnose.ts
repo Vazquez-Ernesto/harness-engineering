@@ -31,7 +31,7 @@ export interface DiagnoseOptions {
 }
 
 export type DiagnoseResult =
-  | { status: "passed"; exitCode: 0; durationMs: number }
+  | { status: "passed"; exitCode: 0; durationMs: number; testOutput: string }
   | {
       status: "diagnosed" | "no_report";
       exitCode: number | null;
@@ -65,9 +65,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
     timeoutMs: options.testTimeoutMs ?? 10 * 60_000,
     signal: options.signal,
   });
-  if (run.exitCode === 0) return { status: "passed", exitCode: 0, durationMs: run.durationMs };
-
   const testOutput = [run.stdout, run.stderr].filter(Boolean).join("\n");
+  if (run.exitCode === 0) return { status: "passed", exitCode: 0, durationMs: run.durationMs, testOutput };
+
   // Reportes JUnit XML de ESTA ejecución (Maven, Gradle, o Jest/pytest configurados para generarlos).
   const junit = readJUnitReports(findJUnitReports(workspaceRoot, startedAt));
   const junitSummary = junit.failed.length > 0 ? formatJUnitSummary(junit, workspaceRoot) : null;
