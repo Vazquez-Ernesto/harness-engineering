@@ -44,7 +44,7 @@ inputs:
 
 outputs:
   status:
-    description: "passed, diagnosed o no_report."
+    description: "passed, diagnosed, no_report o not_diagnosed (tests en rojo sin API key)."
     value: ${{ steps.diagnose.outputs.status }}
   kind:
     description: "Tipo de fallo: bug en el código, test incorrecto, flaky o entorno."

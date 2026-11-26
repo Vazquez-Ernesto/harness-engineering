@@ -177,12 +177,25 @@ describe("runAction", () => {
     expect(JSON.parse(fetchMock.mock.calls[1]![1]!.body as string).body).toContain("Los tests pasan");
   });
 
-  it("sin API key (p. ej. PR desde un fork) avisa y no falla", async () => {
-    const { env } = await setup({}, { HARNESS_API_KEY: "" });
+  it("sin API key (p. ej. PR desde un fork) igual ejecuta los tests: si fallan, el job falla", async () => {
+    const { env, meta } = await setup({}, { HARNESS_API_KEY: "", HARNESS_TEST_COMMAND: "echo test roto; exit 1" });
     const lines: string[] = [];
     const code = await runAction({ env, log: (l) => lines.push(l) });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     expect(lines[0]).toMatch(/::warning::.*no hay API key/);
+    expect(lines).toContain("test roto");
+    expect(fs.readFileSync(path.join(meta, "output"), "utf8")).toContain("not_diagnosed");
+  });
+
+  it("sin API key y con los tests en verde, el job pasa", async () => {
+    const { env } = await setup({}, { HARNESS_API_KEY: "", HARNESS_TEST_COMMAND: "exit 0" });
+    expect(await runAction({ env, log: () => {} })).toBe(0);
+  });
+
+  it("acepta el proveedor en mayúsculas también en la Action", () => {
+    const env: NodeJS.ProcessEnv = { HARNESS_PROVIDER: "GEMINI", HARNESS_API_KEY: "k" };
+    applyApiKey(env);
+    expect(env.GEMINI_API_KEY).toBe("k");
   });
 
   it("si comentar falla, avisa pero mantiene el resultado de los tests", async () => {

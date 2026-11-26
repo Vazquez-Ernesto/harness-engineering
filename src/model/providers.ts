@@ -23,7 +23,7 @@ export interface ProviderPreset {
 
 export const PROVIDERS: Record<ProviderId, ProviderPreset> = {
   anthropic: { id: "anthropic", label: "Anthropic (Claude)", apiKeyEnv: "ANTHROPIC_API_KEY", defaultModel: "claude-opus-5-5" },
-  gemini: { id: "gemini", label: "Google Gemini", apiKeyEnv: "GEMINI_API_KEY", defaultModel: "gemini-2.5-flash" },
+  gemini: { id: "gemini", label: "Google Gemini", apiKeyEnv: "GEMINI_API_KEY", defaultModel: "gemini-3.8-flash" },
   openrouter: { id: "openrouter", label: "OpenRouter", apiKeyEnv: "OPENROUTER_API_KEY", defaultModel: "qwen/qwen3-coder:free" },
   ollama: { id: "ollama", label: "Ollama", apiKeyEnv: "OLLAMA_API_KEY", defaultModel: "gpt-oss:120b" },
 };
