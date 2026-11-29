@@ -83,6 +83,20 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * El proveedor no contestó: se cortó la red o no empezó a responder a tiempo.
+ * A diferencia de ProviderError, aquí no hay código HTTP (nunca llegó respuesta).
+ */
+export class ProviderUnavailableError extends Error {}
+
+/** Descripción corta de un error de red de fetch (undici guarda el motivo real en `cause`). */
+function describeNetworkError(err: unknown): string {
+  const cause = (err as { cause?: { code?: unknown; message?: unknown } } | null)?.cause;
+  const code = typeof cause?.code === "string" ? cause.code : null;
+  const message = err instanceof Error ? err.message : String(err);
+  return code ? `${message} (${code})` : message;
+}
+
 export interface OpenAICompatibleOptions {
   /** Nombre para mostrar en errores, p. ej. "gemini". */
   provider: string;
@@ -101,6 +115,12 @@ export interface OpenAICompatibleOptions {
   maxRetries?: number;
   /** Espera base entre reintentos (ms). Se duplica en cada intento. */
   retryBaseMs?: number;
+  /**
+   * Cuánto esperar a que el proveedor EMPIECE a responder (ms). Por defecto 120 s.
+   * Sin esto, un proveedor saturado puede dejar la conexión colgada ~5 min
+   * (el límite interno de fetch) y terminar en un "fetch failed" sin explicación.
+   */
+  responseTimeoutMs?: number;
   /** Dónde contar qué se envía y qué vuelve (la consola del servidor). */
   log?: (message: string) => void;
   /**
@@ -319,22 +339,28 @@ export class OpenAICompatibleModelClient implements ModelClient {
     } as unknown as BetaMessage;
   }
 
-  /** POST con reintentos ante límites de uso (429) y errores del servidor (5xx). */
+  /**
+   * POST con reintentos ante límites de uso (429), errores del servidor (5xx),
+   * cortes de red y proveedores que no empiezan a responder a tiempo.
+   */
   private async post(body: string, signal?: AbortSignal): Promise<Response> {
-    const { provider, baseURL, apiKey, headers, maxRetries = 5, retryBaseMs = 2000 } = this.options;
+    const { provider, baseURL, apiKey, headers, maxRetries = 5, retryBaseMs = 2000, responseTimeoutMs = 120_000 } = this.options;
     const url = `${baseURL.replace(/\/+$/, "")}/chat/completions`;
 
     for (let attempt = 0; ; attempt++) {
-      const response = await this.fetchImpl(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-          ...headers,
-        },
-        body,
-        signal,
-      });
+      const backoffMs = retryBaseMs * 2 ** attempt;
+      let response: Response;
+      try {
+        response = await this.fetchWithTimeout(url, body, headers, apiKey, responseTimeoutMs, signal);
+      } catch (err) {
+        if (signal?.aborted) throw err; // lo canceló el usuario: no se reintenta
+        const reason =
+          err instanceof ProviderUnavailableError ? err.message : `${provider}: error de red: ${describeNetworkError(err)}`;
+        if (attempt >= maxRetries) throw new ProviderUnavailableError(reason);
+        this.options.log?.(`↻ ${reason}; reintento ${attempt + 1}/${maxRetries} en ${backoffMs} ms`);
+        await sleep(backoffMs, signal);
+        continue;
+      }
       if (response.ok && response.body) return response;
 
       const retryable = response.status === 429 || response.status >= 500;
@@ -344,9 +370,52 @@ export class OpenAICompatibleModelClient implements ModelClient {
       }
       // Respeta "retry-after" (segundos) si el proveedor lo manda; si no, backoff exponencial.
       const retryAfter = Number(response.headers.get("retry-after"));
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : retryBaseMs * 2 ** attempt;
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs;
       this.options.log?.(`↻ ${provider} respondió ${response.status}; reintento ${attempt + 1}/${maxRetries} en ${waitMs} ms`);
       await sleep(waitMs, signal);
+    }
+  }
+
+  /**
+   * Un fetch que se corta si el proveedor no empieza a responder en `timeoutMs`.
+   * El plazo es solo hasta recibir las cabeceras: una respuesta larga que va
+   * llegando por streaming no se corta. La cancelación del usuario (signal)
+   * sigue funcionando durante toda la respuesta.
+   */
+  private async fetchWithTimeout(
+    url: string,
+    body: string,
+    headers: Record<string, string> | undefined,
+    apiKey: string | undefined,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const onAbort = () => controller.abort(signal?.reason);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    try {
+      return await this.fetchImpl(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+          ...headers,
+        },
+        body,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (timedOut) {
+        throw new ProviderUnavailableError(`${this.options.provider} no empezó a responder en ${timeoutMs / 1000} s (timeout)`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
