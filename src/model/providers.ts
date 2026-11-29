@@ -52,7 +52,7 @@ export function configuredProviders(env: NodeJS.ProcessEnv): ProviderId[] {
  * obvia y rechazarla solo genera fricción.
  */
 export function resolveProvider(env: NodeJS.ProcessEnv): ProviderId {
-  const requested = env.HARNESS_PROVIDER?.trim().toLowerCase();
+  const requested = env.HARNESS_PROVIDER?.trim();
   if (requested) {
     if (!isProviderId(requested)) {
       throw new Error(`HARNESS_PROVIDER inválido: "${env.HARNESS_PROVIDER}". Usa uno de: ${Object.keys(PROVIDERS).join(", ")}`);
