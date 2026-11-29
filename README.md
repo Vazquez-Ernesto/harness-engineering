@@ -281,3 +281,10 @@ Cada sesión queda registrada en `.harness/sessions/*.jsonl` dentro del proyecto
 - Ningún comando que ejecuta el harness (ni `bash` ni los tests) ve tus API keys ni el `GITHUB_TOKEN`: se quitan del entorno.
 - La UI web solo escucha en `127.0.0.1` y rechaza conexiones WebSocket de otros orígenes: sin eso, cualquier web que visitaras podría pedirle al agente que ejecute comandos (*Cross-Site WebSocket Hijacking*).
 - Nunca subas tu `.env` ni pegues tus API keys en chats, issues o capturas (`.env` ya está en `.gitignore`).
+- Qué datos salen de tu máquina y a dónde van: [PRIVACY.md](PRIVACY.md). Reportar vulnerabilidades: [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+[Apache 2.0](LICENSE): podés usarlo, modificarlo y distribuirlo, también con fines comerciales, citando el origen.
+El agente (CLI y GitHub Action) es y seguirá siendo open source; las funciones para equipos que se agreguen
+más adelante (historial, flaky, dashboard) serán un servicio aparte.

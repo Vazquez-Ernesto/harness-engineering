@@ -37,6 +37,6 @@ y el argumento de venta con números reales.
 
 ## Pendiente de decidir (antes de la fase 5)
 
-- **Licencia:** código cerrado, open-core (núcleo abierto + funciones de pago) u open source con soporte de pago.
+- **Licencia:** ✅ decidido: open-core. El agente (CLI + Action) es open source con [Apache 2.0](../LICENSE); las funciones para equipos serán un servicio pago aparte.
 - **Precio:** por desarrollador o por repositorio; plan gratuito para uso individual.
 - **Términos:** revisar los términos de uso comercial de cada proveedor de modelos.

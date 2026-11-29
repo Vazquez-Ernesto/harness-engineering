@@ -120,4 +120,4 @@ Un harness genérico compite con productos gratuitos o muy pulidos (Claude Code,
 - **Las evals son tu argumento de venta**: "resuelve el 80% de estas tareas a 0,15 $ cada una" convence más que una demo.
 - **El coste por tarea define tu precio y tu margen**: por eso se mide desde la fase 0.
 - **Seguridad y auditoría** (permisos, transcripts, sandbox) es lo que piden las empresas antes de dejar un agente tocar su código.
-- **Licencia**: el `package.json` está como `UNLICENSED`. Antes de publicar, decide si será código cerrado, open-core (núcleo abierto + funciones de pago) u open source, y revisa los términos de uso de la API de Anthropic para productos comerciales.
+- **Licencia**: ✅ open-core con [Apache 2.0](../LICENSE) para el agente. Pendiente: revisar los términos de uso comercial de cada proveedor de modelos.

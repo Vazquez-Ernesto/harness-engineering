@@ -26,7 +26,7 @@
   "engines": {
     "node": ">=20.12"
   },
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
