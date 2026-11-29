@@ -64,9 +64,13 @@ runs:
     # Los inputs llegan como variables de entorno y nunca se interpolan dentro
     # del script: así un valor con comillas o `$(...)` no puede inyectar comandos.
     # Las claves no llegan a los tests: el harness las quita al ejecutar comandos.
+    # working-directory: la carpeta de la Action, donde están sus dependencias
+    # (tsx). Si no, Node las busca en el repo que se prueba y no las encuentra.
+    # Las rutas del proyecto se resuelven contra GITHUB_WORKSPACE, no contra esta carpeta.
     - name: Diagnosticar
       id: diagnose
       shell: bash
+      working-directory: ${{ github.action_path }}
       env:
         HARNESS_TEST_COMMAND: ${{ inputs.test-command }}
         HARNESS_WORKING_DIRECTORY: ${{ inputs.working-directory }}
