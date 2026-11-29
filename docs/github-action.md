@@ -65,7 +65,7 @@ Un PR trae código de otra persona, y ese código se ejecuta con los tests. La A
 
 ## Este repo la usa
 
-El job `checks` de `.github/workflows/ci.yml` corre los tests unitarios **del propio harness** con esta Action y Gemini: si un PR rompe un test, el harness comenta en ese PR por qué. Para activarlo, crea el secret `GEMINI_API_KEY` (clave de https://aistudio.google.com/apikey) en *Settings → Secrets and variables → Actions*. Para cambiar de modelo sin tocar el código, crea la variable `HARNESS_GEMINI_MODEL` en la pestaña *Variables* de esa misma página.
+El job `checks` de `.github/workflows/ci.yml` corre los tests unitarios **del propio harness** con esta Action y Gemini: si un PR rompe un test, el harness comenta en ese PR por qué. Para activarlo, crea el secret `GEMINI_API_KEY` (clave de https://aistudio.google.com/apikey) en *Settings → Secrets and variables → Actions*. El modelo por defecto es `gemini-4-hydrogen`. Para cambiarlo sin tocar el código, crea la variable `HARNESS_GEMINI_MODEL` en la pestaña *Variables* de esa misma página. El ID exacto de cada modelo aparece en AI Studio, en *Run settings*, debajo del nombre.
 
 ## Cómo se prueba
 

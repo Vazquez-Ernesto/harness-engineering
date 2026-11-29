@@ -17,7 +17,7 @@ Requisitos: Node.js 20.12 o superior y **una** API key de cualquiera de estos pr
 
 | Proveedor | Variable | Modelo por defecto | Notas |
 |---|---|---|---|
-| Google Gemini | `GEMINI_API_KEY` | `gemini-3.8-flash` | Capa gratuita en AI Studio |
+| Google Gemini | `GEMINI_API_KEY` | `gemini-4-hydrogen` | Capa gratuita en AI Studio |
 | OpenRouter | `OPENROUTER_API_KEY` | `qwen/qwen3-coder:free` | Modelos gratis con sufijo `:free` |
 | Ollama | `OLLAMA_API_KEY` o `OLLAMA_BASE_URL` | `gpt-oss:120b` | Cloud con clave, o local sin clave |
 | Anthropic | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | De pago |
