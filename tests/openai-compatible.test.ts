@@ -3,6 +3,7 @@ import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages
 import {
   OpenAICompatibleModelClient,
   ProviderError,
+  ProviderUnavailableError,
   mapFinishReason,
   toChatMessages,
 } from "../src/model/openai-compatible.js";
@@ -208,6 +209,44 @@ describe("OpenAICompatibleModelClient", () => {
     expect(isFatalModelError(err)).toBe(true);
     expect(isFatalModelError(new ProviderError("x", 429, "despacio"))).toBe(false);
     expect(isFatalModelError(new Error("otra cosa"))).toBe(false);
+  });
+
+  it("reintenta los cortes de red y muestra el motivo real", async () => {
+    const logs: string[] = [];
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }))
+      .mockResolvedValueOnce(sseResponse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]));
+    const result = await clientWith(fetchMock, { log: (l) => logs.push(l) }).send(request());
+    expect(result.content).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(logs.some((l) => l.includes("error de red: fetch failed (ECONNRESET)"))).toBe(true);
+  });
+
+  it("si el proveedor no empieza a responder a tiempo, corta, reintenta y explica el timeout", async () => {
+    // Un proveedor colgado: nunca responde hasta que le cancelan la petición.
+    const hanging = vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        }),
+    );
+    const err = await clientWith(hanging, { responseTimeoutMs: 20, maxRetries: 1 })
+      .send(request())
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProviderUnavailableError);
+    expect((err as Error).message).toBe("test no empezó a responder en 0.02 s (timeout)");
+    expect(hanging).toHaveBeenCalledTimes(2);
+  });
+
+  it("si el usuario cancela, no reintenta", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+      controller.abort();
+      throw new DOMException("aborted", "AbortError");
+    });
+    await expect(clientWith(fetchMock).send(request(), {}, controller.signal)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("no reintenta errores del cliente como un 401", async () => {
