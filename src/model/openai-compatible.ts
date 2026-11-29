@@ -93,7 +93,11 @@ export interface OpenAICompatibleOptions {
   headers?: Record<string, string>;
   /** Inyectable para tests. */
   fetch?: typeof fetch;
-  /** Reintentos ante 429 / 5xx antes de empezar a recibir la respuesta. */
+  /**
+   * Reintentos ante 429 / 5xx antes de empezar a recibir la respuesta.
+   * Por defecto 5, con esperas de 2, 4, 8, 16 y 32 s: los picos de demanda
+   * ("503 high demand" de Gemini) suelen durar más que unos pocos segundos.
+   */
   maxRetries?: number;
   /** Espera base entre reintentos (ms). Se duplica en cada intento. */
   retryBaseMs?: number;
@@ -317,7 +321,7 @@ export class OpenAICompatibleModelClient implements ModelClient {
 
   /** POST con reintentos ante límites de uso (429) y errores del servidor (5xx). */
   private async post(body: string, signal?: AbortSignal): Promise<Response> {
-    const { provider, baseURL, apiKey, headers, maxRetries = 3, retryBaseMs = 1000 } = this.options;
+    const { provider, baseURL, apiKey, headers, maxRetries = 5, retryBaseMs = 2000 } = this.options;
     const url = `${baseURL.replace(/\/+$/, "")}/chat/completions`;
 
     for (let attempt = 0; ; attempt++) {

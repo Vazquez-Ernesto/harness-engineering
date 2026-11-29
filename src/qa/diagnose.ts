@@ -82,7 +82,39 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
     approver: async () => "no",
   });
 
-  const turn = await agent.send(buildDiagnosePrompt(testCommand, run.exitCode, testOutput, junitSummary), options.signal);
+  try {
+    return await investigate(agent, { ...options, exitCode: run.exitCode, testOutput, junitSummary });
+  } catch (err) {
+    if (options.signal?.aborted) throw err;
+    // El modelo no respondió (caído, saturado, sin créditos...). Los tests ya se
+    // ejecutaron: no se pierde ese resultado, se adjunta al error.
+    throw new DiagnoseModelError(err, run.exitCode, testOutput);
+  }
+}
+
+/**
+ * Los tests fallaron, pero el modelo no pudo diagnosticar. Lleva el resultado
+ * de los tests para que quien llama (la Action) pueda informarlo igual.
+ */
+export class DiagnoseModelError extends Error {
+  constructor(
+    readonly cause: unknown,
+    readonly exitCode: number | null,
+    readonly testOutput: string,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    /** Mismo status que el error original (para isFatalModelError). */
+    this.status = (cause as { status?: unknown } | null)?.status;
+  }
+  readonly status: unknown;
+}
+
+async function investigate(
+  agent: ReturnType<typeof createAgent>,
+  options: DiagnoseOptions & { exitCode: number | null; testOutput: string; junitSummary: string | null },
+): Promise<DiagnoseResult> {
+  const { testCommand, exitCode, testOutput, junitSummary } = options;
+  const turn = await agent.send(buildDiagnosePrompt(testCommand, exitCode, testOutput, junitSummary), options.signal);
   let report = lastAssistantText(agent.messages);
   let diagnosis = parseDiagnosis(report);
 
@@ -108,7 +140,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<DiagnoseResult
 
   return {
     status: diagnosis.kind ? "diagnosed" : "no_report",
-    exitCode: run.exitCode,
+    exitCode,
     testOutput,
     report,
     diagnosis,
