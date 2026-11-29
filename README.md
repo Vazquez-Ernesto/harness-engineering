@@ -13,7 +13,7 @@ Tiene dos objetivos:
 
 ## Puesta en marcha
 
-Requisitos: Node.js 20.12 o superior y **una** API key de cualquiera de estos proveedores:
+Requisitos: Node.js 20.12 o superior para usar el harness (para desarrollarlo y correr `npm test`, Node.js 22.12 o superior) y **una** API key de cualquiera de estos proveedores:
 
 | Proveedor | Variable | Modelo por defecto | Notas |
 |---|---|---|---|
