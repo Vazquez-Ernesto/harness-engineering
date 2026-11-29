@@ -80,6 +80,8 @@ Cuando el agente quiera escribir un archivo o ejecutar un comando, te preguntar�
 
 ## Diagnóstico de tests (agente de QA)
 
+> **¿Lo querés en los PRs de tu repo?** [Guía de 5 minutos](docs/quickstart.md): `harness init` genera el workflow.
+
 La función principal del producto (ver [docs/PRODUCTO.md](docs/PRODUCTO.md)): ejecuta tus tests y, si fallan, el agente investiga **sin modificar nada** y entrega un informe.
 
 ```bash

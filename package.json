@@ -1,6 +1,6 @@
 {
   "name": "harness-engineering",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Agente de QA: diagnostica tests en rojo en tu máquina y en CI. Construido desde cero para aprender harness engineering.",
   "type": "module",
   "bin": {

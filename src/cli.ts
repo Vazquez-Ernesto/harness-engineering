@@ -15,6 +15,7 @@
  *   npm run dev -- --resume <id>        -> continúa una conversación concreta (ver /history)
  *   npm run dev -- diagnose --test "npm test"   -> diagnostica tests en rojo (ver src/qa/)
  *   npm run dev -- evals                        -> mide el diagnóstico con casos sembrados (ver evals/)
+ *   npm run dev -- init                         -> genera el workflow de GitHub Actions para tu proyecto (ver src/init/)
  */
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -79,6 +80,11 @@ async function main(): Promise<void> {
   if (process.argv[2] === "ci") {
     const { runAction } = await import("./ci/action.js");
     process.exitCode = await runAction();
+    return;
+  }
+  if (process.argv[2] === "init") {
+    const { runInitCli } = await import("./init/init.js");
+    process.exitCode = runInitCli(process.argv.slice(3));
     return;
   }
   if (process.argv[2] === "evals") {

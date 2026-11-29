@@ -14,15 +14,15 @@ inputs:
     required: false
     default: "."
   provider:
-    description: "Proveedor del modelo: ollama, gemini, openrouter o anthropic."
+    description: "Proveedor del modelo: gemini, ollama, openrouter o anthropic."
     required: false
-    default: "ollama"
+    default: "gemini"
   model:
     description: "Modelo concreto. Vacío = el modelo por defecto del proveedor."
     required: false
     default: ""
   api-key:
-    description: "API key del proveedor. Pásala siempre desde un secret: secrets.OLLAMA_API_KEY."
+    description: "API key del proveedor. Pásala siempre desde un secret, p. ej. secrets.GEMINI_API_KEY."
     required: false
     default: ""
   ollama-base-url:

@@ -80,6 +80,14 @@ Las primeras evals con modelos reales fallaron por configuración, no por el age
 - [x] **Control del harness sobre la investigación:** si el agente concluye sin leer archivos, o culpa al código habiendo leído solo tests, se le devuelve el trabajo una vez
 - [x] `HARNESS_REASONING_EFFORT` para apagar el razonamiento en modelos locales (más rápido sin GPU)
 
+## Fase 1.0 — Lanzamiento v1 ✅
+
+- [x] Repo público, licencia Apache 2.0, aviso de privacidad y política de seguridad
+- [x] `harness init`: genera el workflow para Maven, Gradle o Node
+- [x] Guía de 5 minutos ([docs/quickstart.md](quickstart.md))
+- [x] Versión 1.0.0, tags `v1.0.0` y `v1`; Gemini como proveedor por defecto de la Action
+- [ ] Publicar en GitHub Marketplace (se hace desde la web, al crear la release)
+
 ## Fase 1 — Evals: medir si el agente es bueno
 
 Sin medición no hay mejora, y sin evidencia no hay venta.

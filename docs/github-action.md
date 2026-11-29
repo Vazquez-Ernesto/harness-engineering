@@ -6,6 +6,8 @@ actualiza en cada push (no se acumulan) y, cuando los tests vuelven a pasar, lo 
 
 ## Uso
 
+La forma más rápida es `harness init`, que genera este archivo según tu proyecto: [guía de 5 minutos](quickstart.md).
+
 ```yaml
 # .github/workflows/diagnostico.yml
 name: Tests con diagnóstico
@@ -26,14 +28,18 @@ jobs:
           node-version: 22
       - run: npm ci
 
-      - uses: Vazquez-Ernesto/harness-engineering@main   # mejor fija un tag o un commit
+      - uses: Vazquez-Ernesto/harness-engineering@v1
         with:
           test-command: npm test
-          provider: ollama
-          api-key: ${{ secrets.OLLAMA_API_KEY }}
+          provider: gemini
+          api-key: ${{ secrets.GEMINI_API_KEY }}
 ```
 
-Crea el secret `OLLAMA_API_KEY` en *Settings → Secrets and variables → Actions* del repositorio.
+Crea el secret `GEMINI_API_KEY` en *Settings → Secrets and variables → Actions* del repositorio
+(clave gratis en https://aistudio.google.com/apikey).
+
+**Versiones:** `@v1` recibe las mejoras y arreglos de la 1.x sin cambios que rompan tu workflow.
+Para fijar una versión exacta, usa `@v1.0.0` o un commit.
 
 ## Inputs
 
@@ -41,7 +47,7 @@ Crea el secret `OLLAMA_API_KEY` en *Settings → Secrets and variables → Actio
 |---|---|---|
 | `test-command` | (obligatorio) | Comando que ejecuta los tests |
 | `working-directory` | `.` | Carpeta del proyecto dentro del repo |
-| `provider` | `ollama` | `ollama`, `gemini`, `openrouter` o `anthropic` |
+| `provider` | `gemini` | `gemini`, `ollama`, `openrouter` o `anthropic` |
 | `model` | el del proveedor | Modelo concreto |
 | `api-key` | | Clave del proveedor, **siempre desde un secret** |
 | `ollama-base-url` | | Servidor Ollama propio |
@@ -61,7 +67,7 @@ Un PR trae código de otra persona, y ese código se ejecuta con los tests. La A
 - **Sin inyección en el YAML.** Los inputs llegan como variables de entorno, nunca interpolados dentro de un script.
 - **Usa `on: pull_request`, nunca `pull_request_target`.** El segundo ejecuta el código del PR con acceso a tus secretos.
 - **PRs desde forks:** GitHub no les pasa secretos. La Action lo detecta y avisa: los tests se ejecutan igual (y el job falla si fallan), solo que sin diagnóstico.
-- **Fija la versión** de la Action con un tag o un commit en vez de `@main`, para que un cambio en este repo no cambie tu CI sin que lo sepas.
+- **Fija la versión** de la Action (`@v1`, `@v1.0.0` o un commit) en vez de `@main`, para que un cambio en este repo no cambie tu CI sin que lo sepas.
 
 ## Este repo la usa
 
