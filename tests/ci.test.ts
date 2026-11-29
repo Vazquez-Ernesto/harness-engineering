@@ -12,6 +12,7 @@ import {
 import { applyApiKey, readActionInputs, runAction } from "../src/ci/action.js";
 import { loadConfig } from "../src/config.js";
 import { FakeModel, message, readFile, text } from "./helpers/fake-model.js";
+import { ProviderError } from "../src/model/openai-compatible.js";
 import { makeWorkspace } from "./helpers/workspace.js";
 
 const REPORT = `Revisé el código.
@@ -156,6 +157,27 @@ describe("runAction", () => {
     expect(body).not.toContain("Revisé el código"); // solo la sección del informe
     expect(body).toContain("@​equipo-pagos"); // la mención quedó neutralizada
     expect(body).toContain("no modificó nada");
+  });
+
+  it("si el modelo no responde (503), informa los tests en rojo sin diagnóstico en vez de romperse", async () => {
+    const { env, meta } = await setup({}, { HARNESS_TEST_COMMAND: "echo test roto; exit 1" });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, [])).mockResolvedValueOnce(json(201, {}));
+    const lines: string[] = [];
+
+    const code = await runAction({
+      env,
+      model: new FakeModel([new ProviderError("gemini", 503, "This model is currently experiencing high demand.")]),
+      fetch: fetchMock,
+      log: (l) => lines.push(l),
+    });
+
+    expect(code).toBe(1);
+    expect(lines).toContain("test roto"); // la salida de los tests no se pierde
+    expect(fs.readFileSync(path.join(meta, "output"), "utf8")).toContain("not_diagnosed");
+    const body = JSON.parse(fetchMock.mock.calls[1]![1]!.body as string).body as string;
+    expect(body.startsWith(COMMENT_MARKER)).toBe(true);
+    expect(body).toContain("no hay diagnóstico");
+    expect(body).toContain("gemini respondió 503: This model is currently experiencing high demand.");
   });
 
   it("con fail-on-test-failure=false no falla el job", async () => {

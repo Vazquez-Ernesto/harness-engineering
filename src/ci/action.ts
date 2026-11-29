@@ -14,7 +14,7 @@ import path from "node:path";
 import { loadConfig, type HarnessConfig } from "../config.js";
 import type { ModelClient } from "../model/client.js";
 import { PROVIDERS, isProviderId, isConfigured } from "../model/providers.js";
-import { diagnose, type DiagnoseResult } from "../qa/diagnose.js";
+import { DiagnoseModelError, diagnose, type DiagnoseResult } from "../qa/diagnose.js";
 import { runShell } from "../tools/shell.js";
 import {
   COMMENT_MARKER,
@@ -95,13 +95,20 @@ export async function runAction(options: RunActionOptions = {}): Promise<number>
 
   log(`harness: ejecutando \`${inputs.testCommand}\` en ${inputs.workingDirectory}`);
   const started = Date.now();
-  const result = await diagnose({
-    config,
-    workspaceRoot: inputs.workingDirectory,
-    testCommand: inputs.testCommand,
-    model: options.model,
-    events: { onToolCall: ({ name, summary }) => log(`  ${name} ${summary}`) },
-  });
+  let result: DiagnoseResult;
+  try {
+    result = await diagnose({
+      config,
+      workspaceRoot: inputs.workingDirectory,
+      testCommand: inputs.testCommand,
+      model: options.model,
+      events: { onToolCall: ({ name, summary }) => log(`  ${name} ${summary}`) },
+    });
+  } catch (err) {
+    if (!(err instanceof DiagnoseModelError)) throw err;
+    // Los tests fallaron y el modelo no respondió: se informa igual, sin diagnóstico.
+    return reportWithoutDiagnosis(err, inputs, config, env, log, options.fetch);
+  }
   const durationMs = Date.now() - started;
   logTestOutput(result.testOutput, log);
 
@@ -113,22 +120,64 @@ export async function runAction(options: RunActionOptions = {}): Promise<number>
   appendSummary(env.GITHUB_STEP_SUMMARY, body.replace(COMMENT_MARKER, "").trim());
   log(result.status === "passed" ? "harness: los tests pasan." : `harness: ${result.status} · ${kind || "sin tipo"} · ${confidence || "?"}`);
 
-  const prNumber = readPullRequestNumber(env.GITHUB_EVENT_PATH);
-  const token = env.HARNESS_GITHUB_TOKEN;
-  if (inputs.comment && prNumber !== null && token && env.GITHUB_REPOSITORY) {
-    try {
-      const action = await upsertPullRequestComment(
-        { token, repository: env.GITHUB_REPOSITORY, prNumber, apiUrl: env.GITHUB_API_URL, fetch: options.fetch },
-        body,
-      );
-      log(`harness: comentario ${action === "created" ? "creado" : "actualizado"} en el PR #${prNumber}.`);
-    } catch (err) {
-      // Un fallo al comentar no debe ocultar el resultado de los tests.
-      log(`::warning::harness: no pude comentar en el PR: ${(err as Error).message}`);
-    }
-  }
+  await commentOnPullRequest(body, inputs, env, log, options.fetch);
 
   if (result.status === "passed") return 0;
+  return inputs.failOnTestFailure ? 1 : 0;
+}
+
+/** Crea o actualiza el comentario del harness en el PR, si corresponde. */
+async function commentOnPullRequest(
+  body: string,
+  inputs: ActionInputs,
+  env: NodeJS.ProcessEnv,
+  log: (line: string) => void,
+  fetchImpl?: typeof fetch,
+): Promise<void> {
+  const prNumber = readPullRequestNumber(env.GITHUB_EVENT_PATH);
+  const token = env.HARNESS_GITHUB_TOKEN;
+  if (!inputs.comment || prNumber === null || !token || !env.GITHUB_REPOSITORY) return;
+  try {
+    const action = await upsertPullRequestComment(
+      { token, repository: env.GITHUB_REPOSITORY, prNumber, apiUrl: env.GITHUB_API_URL, fetch: fetchImpl },
+      body,
+    );
+    log(`harness: comentario ${action === "created" ? "creado" : "actualizado"} en el PR #${prNumber}.`);
+  } catch (err) {
+    // Un fallo al comentar no debe ocultar el resultado de los tests.
+    log(`::warning::harness: no pude comentar en el PR: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * El modelo no respondió (caído, saturado, sin créditos...). Los tests ya
+ * fallaron: eso se informa igual, para que nadie confunda "el diagnóstico no
+ * llegó" con "no pasó nada". Un PR no debería quedarse sin señal por culpa del proveedor.
+ */
+async function reportWithoutDiagnosis(
+  err: DiagnoseModelError,
+  inputs: ActionInputs,
+  config: HarnessConfig,
+  env: NodeJS.ProcessEnv,
+  log: (line: string) => void,
+  fetchImpl?: typeof fetch,
+): Promise<number> {
+  logTestOutput(err.testOutput, log);
+  const reason = err.message.replace(/\s+/g, " ").slice(0, 300);
+  log(`::warning::harness: los tests fallan, pero ${config.provider} no pudo diagnosticar: ${reason}`);
+  writeOutputs(env.GITHUB_OUTPUT, { status: "not_diagnosed", kind: "", confidence: "" });
+  const body = [
+    COMMENT_MARKER,
+    "### Diagnóstico de tests",
+    "",
+    `Los tests fallan (\`${inputs.testCommand}\`, código ${err.exitCode ?? "señal"}), pero esta vez **no hay diagnóstico**: el modelo (${config.provider} · ${config.model}) no respondió.`,
+    "",
+    `> ${sanitizeForComment(reason)}`,
+    "",
+    "Suele ser temporal (demanda alta, límite de uso): vuelve a ejecutar el job en unos minutos. La salida de los tests está en el log del job.",
+  ].join("\n");
+  appendSummary(env.GITHUB_STEP_SUMMARY, body.replace(COMMENT_MARKER, "").trim());
+  await commentOnPullRequest(body, inputs, env, log, fetchImpl);
   return inputs.failOnTestFailure ? 1 : 0;
 }
 
