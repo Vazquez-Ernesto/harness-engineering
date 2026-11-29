@@ -90,31 +90,38 @@ jobs:
 
   # Usa la propia GitHub Action (action.yml) en un runner real, contra el
   # modelo falso y sobre el proyecto demo con un bug sembrado.
+  # El harness se descarga en una subcarpeta y la raíz del workspace NO tiene
+  # node_modules: así es como la usa otro repo (p. ej. selenium-java-automation).
+  # Si la Action buscara sus dependencias fuera de su carpeta, este job falla.
   action:
     name: GitHub Action (contra modelo falso)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: harness
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts
+          cache-dependency-path: harness/package-lock.json
       - name: Arrancar el modelo falso
+        working-directory: harness
         run: |
-          node --import tsx e2e/mock-llm.ts > mock-llm.log 2>&1 &
+          npm ci --ignore-scripts
+          node --import tsx e2e/mock-llm.ts > ../mock-llm.log 2>&1 &
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:11998 > /dev/null && exit 0
             sleep 1
           done
-          echo "El modelo falso no arrancó"; cat mock-llm.log; exit 1
+          echo "El modelo falso no arrancó"; cat ../mock-llm.log; exit 1
       - name: Diagnosticar con la Action
         id: harness
-        uses: ./
+        uses: ./harness
         with:
           test-command: npm test
-          working-directory: examples/tienda-demo
+          working-directory: harness/examples/tienda-demo
           provider: ollama
           model: modelo-falso
           ollama-base-url: http://127.0.0.1:11998/v1
